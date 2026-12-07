@@ -1,0 +1,6 @@
+{
+  "name": "telemetry",
+  "version": "0.1.0",
+  "description": "Arduino-free MAVLink input for the antenna tracker: USB stream split, message decode, tracker state",
+  "dependencies": [{ "name": "tracker_math" }]
+}

@@ -1,12 +1,22 @@
 // Tunables. Degrees / seconds / metres in this file; radians only inside lib/tracker_math.
 // Values marked GUESS are placeholders until bench or field data exists.
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 
 // ---- Serial ----
 constexpr uint32_t USB_BAUD        = 115200;
 constexpr uint32_t SIK_TAP_BAUD    = 57600;   // matches tools/mavlink-router.conf SiK endpoint
 constexpr uint32_t STATUS_PERIOD_MS = 1000;   // status line at 1 Hz max (CLAUDE.md)
+constexpr uint32_t TELEM_PRINT_PERIOD_MS = 500;  // TRK az/el line, 2 Hz (roadmap: 1-5 Hz)
+constexpr size_t   USB_RX_BUFFER_BYTES   = 1024; // mavlink-router forwards every message
+
+// ---- Position source ----
+// USB:   MAVLink from mavlink-router on UART0, shared with the console (default).
+// UART2: listen-only tap on the SiK ground radio TX line (GPIO 16). USB stays console only.
+enum class PositionSource { kUsb, kUart2 };
+constexpr PositionSource POSITION_SOURCE = PositionSource::kUsb;
+constexpr uint8_t TARGET_SYSID = 0;  // 0 = follow the first vehicle HEARTBEAT (ignores GCS)
 
 // ---- Mechanics (docs/HARDWARE.md "Motion numbers") ----
 constexpr double MOTOR_FULL_STEPS_PER_REV = 200.0;
