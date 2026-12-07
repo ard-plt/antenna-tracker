@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "angles.h"
 #include "pointing.h"
 
 using namespace trk;
@@ -28,6 +29,8 @@ void test_azimuth_across_north() {
   TEST_ASSERT_TRUE(az_w > 359.9 && az_w < 360.0);
   TEST_ASSERT_TRUE(az_e > 0.0 && az_e < 0.1);
   TEST_ASSERT_TRUE(pt(-1e-12, 1000, 0).az_deg < 360.0);
+  TEST_ASSERT_DOUBLE_WITHIN(1e-9, 0.0, az_for_print(359.97, 0.1));
+  TEST_ASSERT_DOUBLE_WITHIN(1e-9, 359.9, az_for_print(359.9, 0.1));
 }
 
 void test_elevation_and_distance() {

@@ -7,7 +7,7 @@ docs/ROADMAP.md); nothing there was changed.
 ```bash
 pio test -e native          # 41 host unit tests (tracker_math + telemetry)
 pio run  -e esp32dev        # firmware
-pio run  -e native          # host tools, then:
+pio run  -e native          # host tools (run again after `pio test`, which overwrites the binary), then:
 .pio/build/native/program calc 40.0 30.0 100 39.9 29.85 400     # one-shot az/el
 python3 tools/sim_plane.py --scenario circle --out - | .pio/build/native/program feed
                             # firmware telemetry path on the PC, no board needed
@@ -74,3 +74,9 @@ at 2 Hz and `ST ...` at 1 Hz. Scenarios: `circle`, `overhead`, `flyaway`, `dropo
 - **Overhead pass:** azimuth flips 180 deg at the top (tilt only goes to 90 deg). That is Phase 5's
   overhead-pass strategy.
 - `trackerpos` is kept in RAM until Phase 5 adds NVS.
+- **ArduCopter SITL check (laptop, 2026-12-07):** locked to sysid 1 and ignored the GCS heartbeat,
+  12 552 messages with no CRC errors, az/el followed a 30 m climb and a 100 m move north. HOME_POSITION
+  arrived by itself when the EKF origin was set, but **no GLOBAL_POSITION_INT came until a GCS requested
+  data streams**. In the field the tracker relies on QGC (through mavlink-router) or the `SR1_*` stream
+  rates on the Cube's SiK telemetry port. Check `SR1_POSITION` / `SR1_EXTRA*` before flying.
+  ArduPlane SITL is not built on the laptop, so a plane run is still open.

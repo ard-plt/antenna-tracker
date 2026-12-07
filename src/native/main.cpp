@@ -35,7 +35,7 @@ int calc(int argc, char** argv) {
   const trk::Enu enu = trk::geo_to_enu(trk_pos, ac);
   const trk::Pointing p = trk::enu_to_pointing(enu, 0.0, 0.0, 0.0);
   std::printf("E %.1f m  N %.1f m  U %.1f m\n", enu.e_m, enu.n_m, enu.u_m);
-  std::printf("az %.2f deg  el %.2f deg  slant %.1f m  ground %.1f m\n", p.az_deg, p.el_deg,
+  std::printf("az %.2f deg  el %.2f deg  slant %.1f m  ground %.1f m\n", trk::az_for_print(p.az_deg, 0.01), p.el_deg,
               p.slant_m, p.horiz_m);
   return 0;
 }
@@ -85,7 +85,7 @@ int feed(int argc, char** argv) {
                          : o.pointing.valid                  ? "TRACK"
                                                              : "NEAR";
         std::printf("t=%.2f TRK az=%.1f el=%.1f d=%.0f age=%u src=%s st=%s arm=%d\n", t / 1000.0,
-                    o.pointing.az_deg,
+                    trk::az_for_print(o.pointing.az_deg, 0.1),
                     o.pointing.el_deg, o.pointing.slant_m, o.age_ms,
                     trk::origin_source_name(o.origin), st, tracker.armed() ? 1 : 0);
       }

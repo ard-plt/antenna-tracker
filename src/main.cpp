@@ -125,7 +125,8 @@ void print_telemetry(uint32_t now_ms) {
   const char* st = o.state == trk::PredictState::kHold ? "HOLD"
                    : o.pointing.valid                  ? "TRACK"
                                                        : "NEAR";
-  Serial.printf("TRK az=%.1f el=%.1f d=%.0f age=%lu src=%s st=%s\n", o.pointing.az_deg,
+  const double az_print = trk::az_for_print(o.pointing.az_deg, 0.1);
+  Serial.printf("TRK az=%.1f el=%.1f d=%.0f age=%lu src=%s st=%s\n", az_print,
                 o.pointing.el_deg, o.pointing.slant_m, static_cast<unsigned long>(o.age_ms),
                 trk::origin_source_name(o.origin), st);
 }
