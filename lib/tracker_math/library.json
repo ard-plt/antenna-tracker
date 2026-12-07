@@ -1,0 +1,6 @@
+{
+  "name": "tracker_math",
+  "version": "0.1.0",
+  "description": "Arduino-free pointing math for the antenna tracker",
+  "build": { "flags": "-Wall" }
+}
