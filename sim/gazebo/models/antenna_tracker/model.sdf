@@ -1,0 +1,144 @@
+<?xml version="1.0"?>
+<!-- Antenna tracker, roughly to scale.
+     Pan zero (joint value 0) points along the model's +X. Place the model with
+     yaw so +X faces north; then pan joint = -(compass pan angle), because
+     Gazebo angles are counter-clockwise and compass angles are clockwise.
+     Tilt joint: 0 = horizon, +pi/2 = straight up.
+     Commands: /antenna_tracker/pan_cmd and /antenna_tracker/tilt_cmd
+     (gz.msgs.Double, radians). Pan/tilt links have no collisions and no gravity,
+     so the head never fights the aircraft or sags. -->
+<sdf version="1.9">
+  <model name="antenna_tracker">
+    <link name="base">
+      <pose>0 0 0 0 0 0</pose>
+      <inertial><mass>5</mass><inertia><ixx>0.5</ixx><iyy>0.5</iyy><izz>0.5</izz></inertia></inertial>
+      <visual name="leg0">
+        <pose>0.000 0.225 0.425 0 -0.4869 1.5708</pose>
+        <geometry><cylinder><radius>0.018</radius><length>0.962</length></cylinder></geometry>
+        <material><ambient>0.15 0.15 0.15 1</ambient><diffuse>0.2 0.2 0.2 1</diffuse></material>
+      </visual>
+      <visual name="leg1">
+        <pose>-0.195 -0.113 0.425 0 -0.4869 3.6652</pose>
+        <geometry><cylinder><radius>0.018</radius><length>0.962</length></cylinder></geometry>
+        <material><ambient>0.15 0.15 0.15 1</ambient><diffuse>0.2 0.2 0.2 1</diffuse></material>
+      </visual>
+      <visual name="leg2">
+        <pose>0.195 -0.113 0.425 0 -0.4869 5.7596</pose>
+        <geometry><cylinder><radius>0.018</radius><length>0.962</length></cylinder></geometry>
+        <material><ambient>0.15 0.15 0.15 1</ambient><diffuse>0.2 0.2 0.2 1</diffuse></material>
+      </visual>
+      <visual name="mast">
+        <pose>0 0 1.0 0 0 0</pose>
+        <geometry><cylinder><radius>0.03</radius><length>0.4</length></cylinder></geometry>
+        <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.4 0.4 0.4 1</diffuse></material>
+      </visual>
+      <visual name="pan_box">
+        <pose>0 0 1.15 0 0 0</pose>
+        <geometry><box><size>0.16 0.16 0.1</size></box></geometry>
+        <material><ambient>0.1 0.1 0.12 1</ambient><diffuse>0.15 0.15 0.18 1</diffuse></material>
+      </visual>
+      <collision name="foot">
+        <pose>0 0 0.02 0 0 0</pose>
+        <geometry><cylinder><radius>0.45</radius><length>0.04</length></cylinder></geometry>
+      </collision>
+    </link>
+    <joint name="anchor" type="fixed">
+      <parent>world</parent>
+      <child>base</child>
+    </joint>
+
+    <link name="pan_link">
+      <pose>0 0 1.2 0 0 0</pose>
+      <gravity>false</gravity>
+      <inertial><mass>0.5</mass><inertia><ixx>0.01</ixx><iyy>0.01</iyy><izz>0.01</izz></inertia></inertial>
+      <visual name="turntable">
+        <pose>0 0 0.01 0 0 0</pose>
+        <geometry><cylinder><radius>0.1</radius><length>0.02</length></cylinder></geometry>
+        <material><ambient>0.8 0.8 0.8 1</ambient><diffuse>0.85 0.85 0.85 1</diffuse></material>
+      </visual>
+      <visual name="yoke_l">
+        <pose>0 0.12 0.1 0 0 0</pose>
+        <geometry><box><size>0.05 0.02 0.2</size></box></geometry>
+        <material><ambient>0.8 0.8 0.8 1</ambient><diffuse>0.85 0.85 0.85 1</diffuse></material>
+      </visual>
+      <visual name="yoke_r">
+        <pose>0 -0.12 0.1 0 0 0</pose>
+        <geometry><box><size>0.05 0.02 0.2</size></box></geometry>
+        <material><ambient>0.8 0.8 0.8 1</ambient><diffuse>0.85 0.85 0.85 1</diffuse></material>
+      </visual>
+      <visual name="pan_mark">
+        <!-- red nose on the turntable: shows pan zero / facing direction -->
+        <pose>0.12 0 0.01 0 0 0</pose>
+        <geometry><box><size>0.06 0.03 0.02</size></box></geometry>
+        <material><ambient>1 0 0 1</ambient><diffuse>1 0 0 1</diffuse></material>
+      </visual>
+    </link>
+    <joint name="pan" type="revolute">
+      <parent>base</parent>
+      <child>pan_link</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <!-- +-270 deg cable-wrap soft limits, as in config.h (plus a little) -->
+        <limit><lower>-4.8</lower><upper>4.8</upper><effort>1e6</effort></limit>
+        <dynamics><damping>0.5</damping></dynamics>
+      </axis>
+    </joint>
+
+    <link name="tilt_link">
+      <pose>0 0 1.36 0 0 0</pose>
+      <gravity>false</gravity>
+      <inertial><mass>0.3</mass><inertia><ixx>0.005</ixx><iyy>0.005</iyy><izz>0.005</izz></inertia></inertial>
+      <visual name="axle">
+        <pose>0 0 0 1.5708 0 0</pose>
+        <geometry><cylinder><radius>0.012</radius><length>0.24</length></cylinder></geometry>
+        <material><ambient>0.6 0.6 0.6 1</ambient><diffuse>0.6 0.6 0.6 1</diffuse></material>
+      </visual>
+      <visual name="patch">
+        <!-- 0.25 x 0.25 m patch antenna plate, face pointing along +X -->
+        <pose>0.03 0 0 0 0 0</pose>
+        <geometry><box><size>0.02 0.25 0.25</size></box></geometry>
+        <material><ambient>1 0.55 0 1</ambient><diffuse>1 0.55 0 1</diffuse><emissive>0.4 0.2 0 1</emissive></material>
+      </visual>
+      <visual name="boresight">
+        <!-- 60 m see-through line along the antenna's pointing axis -->
+        <pose>30.05 0 0 0 1.5708 0</pose>
+        <cast_shadows>false</cast_shadows>
+        <transparency>0.4</transparency>
+        <geometry><cylinder><radius>0.04</radius><length>60</length></cylinder></geometry>
+        <material><ambient>1 0 0 0.6</ambient><diffuse>1 0 0 0.6</diffuse><emissive>1 0.1 0.1 0.6</emissive></material>
+      </visual>
+    </link>
+    <joint name="tilt" type="revolute">
+      <parent>pan_link</parent>
+      <child>tilt_link</child>
+      <axis>
+        <!-- about -Y so that a positive angle lifts +X (the boresight) up -->
+        <xyz>0 -1 0</xyz>
+        <limit><lower>0</lower><upper>1.5708</upper><effort>1e6</effort></limit>
+        <dynamics><damping>0.2</damping></dynamics>
+      </axis>
+    </joint>
+
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher"/>
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>pan</joint_name>
+      <topic>/antenna_tracker/pan_cmd</topic>
+      <use_velocity_commands>true</use_velocity_commands>
+      <p_gain>8</p_gain>
+      <i_gain>0</i_gain>
+      <d_gain>0</d_gain>
+      <cmd_max>4</cmd_max>
+      <cmd_min>-4</cmd_min>
+    </plugin>
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>tilt</joint_name>
+      <topic>/antenna_tracker/tilt_cmd</topic>
+      <use_velocity_commands>true</use_velocity_commands>
+      <p_gain>8</p_gain>
+      <i_gain>0</i_gain>
+      <d_gain>0</d_gain>
+      <cmd_max>4</cmd_max>
+      <cmd_min>-4</cmd_min>
+    </plugin>
+  </model>
+</sdf>
