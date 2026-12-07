@@ -22,6 +22,16 @@ python3 tools/sim_plane.py --scenario circle --out /dev/ttyUSB0
 #    (router config: tools/mavlink-router.tracker-udp.conf)
 python3 tools/tracker_console.py --serial /dev/ttyUSB0 --udp-port 14570
 ```
+### Watch it
+
+```bash
+python3 tools/sim_plane.py --scenario circle --out - 2>/dev/null \
+    | .pio/build/native/program feed 200 | python3 tools/tracker_view.py   # fake plane
+tools/sitl_demo.sh      # ArduPlane SITL + mavlink-router; fly it from QGroundControl
+```
+`tracker_view.py` draws a top-down map (where the pan axis points) and a tilt side view. It also
+works on the real tracker: `tracker_console.py ... | python3 tools/tracker_view.py`.
+
 Tracker output: `TRK az=.. el=.. d=.. age=<fix age ms> src=<home|parked|manual> st=<TRACK|NEAR|HOLD>`
 at 2 Hz and `ST ...` at 1 Hz. Scenarios: `circle`, `overhead`, `flyaway`, `dropout`
 (`--no-home` tests the parked-position fallback).
@@ -78,5 +88,13 @@ at 2 Hz and `ST ...` at 1 Hz. Scenarios: `circle`, `overhead`, `flyaway`, `dropo
   12 552 messages with no CRC errors, az/el followed a 30 m climb and a 100 m move north. HOME_POSITION
   arrived by itself when the EKF origin was set, but **no GLOBAL_POSITION_INT came until a GCS requested
   data streams**. In the field the tracker relies on QGC (through mavlink-router) or the `SR1_*` stream
-  rates on the Cube's SiK telemetry port. Check `SR1_POSITION` / `SR1_EXTRA*` before flying.
-  ArduPlane SITL is not built on the laptop, so a plane run is still open.
+  rates on the Cube's SiK telemetry port.
+- **ArduPlane SITL through mavlink-router (laptop, 2026-12-07):** ArduPlane streams everything at
+  1 Hz by default, so positions flowed with no request (fix age up to ~650 ms); at 4 Hz ages stayed
+  under ~260 ms. HOME_POSITION repeated every ~6 s while disarmed, not after arming. 18 753 messages,
+  no CRC errors, locked to sysid 1, az/el followed TAKEOFF, GUIDED legs to ~480 m and RTL.
+  **Before flying:** set the position stream on the SiK port to 3-5 Hz: `SR1_POSITION` on older
+  firmware, `MAV2_POSITION`-style `MAVn_*` parameters on 4.8+ (check which port number is TELEM1).
+- **For Phase 3/4:** while NEAR/HOLD the tracker repeats the last valid az/el, which can be -90 deg
+  elevation from a GPS fix taken while parked. The axis code must clamp tilt to 0-90 deg
+  (`clamp_tilt_deg`) and not move while NEAR.
