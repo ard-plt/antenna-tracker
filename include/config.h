@@ -40,6 +40,40 @@ constexpr double TILT_ACCEL_DEG_S2    = 90.0;  // GUESS: tune on the bench (Phas
 constexpr double PAN_HALL_OFFSET_DEG  = 0.0;   // GUESS: measured after assembly
 constexpr double TILT_HALL_OFFSET_DEG = 0.0;   // GUESS: measured after assembly
 constexpr double DRIFT_WARN_DEG       = 1.0;   // GUESS: half the +/-2 deg pointing budget
+constexpr double DRIFT_FAULT_DEG      = 10.0;  // GUESS: more than this = slipped belt -> FAULT
+
+// Where the magnets sit is up to the mechanics. Approach dir = direction of the
+// final slow pass; its rising hall edge is the reference (also for the drift check).
+constexpr int    PAN_HOME_APPROACH_DIR  = +1;     // GUESS
+constexpr int    TILT_HOME_APPROACH_DIR = -1;     // GUESS: tilt magnet at the bottom (0 deg)
+// Pan searches zig-zag around where it is (+20, -20, +40, -40, ... up to the max).
+// The hall cannot tell turns apart: the head must be within ~170 deg of the mark
+// at power-on (turn it by hand while the drivers are still off).
+constexpr double PAN_HOME_SEEK_FIRST_DEG = 20.0;
+constexpr double PAN_HOME_SEEK_MAX_DEG   = 180.0;
+constexpr double TILT_HOME_SEEK_MAX_DEG  = 120.0; // tilt searches downward only
+constexpr double PAN_HOME_SEEK_SPEED_DEG_S  = 30.0;  // GUESS
+constexpr double TILT_HOME_SEEK_SPEED_DEG_S = 15.0;  // GUESS
+constexpr double HOME_SLOW_SPEED_DEG_S   = 3.0;   // final approach, sets edge repeatability
+constexpr double HOME_BACKOFF_DEG        = 5.0;
+constexpr double HOME_LEG_MAX_DEG        = 60.0;  // backoff / slow approach give up after this
+constexpr uint32_t HOME_TIMEOUT_MS       = 120000;
+
+constexpr double TRACK_DEADBAND_DEG = 0.05;  // re-command an axis when its target moves more
+constexpr uint32_t AIM_PERIOD_MS    = 20;    // tracking target update, 50 Hz
+
+// ---- Hall source ----
+// Real sensors on PIN_HALL_*, or simulated ones (build env esp32dev_sim, -DHALL_SIM=1)
+// so homing and the drift check can run on a bare board with no motors or sensors.
+#if defined(HALL_SIM)
+constexpr bool HALL_SIMULATED = true;
+#else
+constexpr bool HALL_SIMULATED = false;
+#endif
+constexpr double SIM_PAN_START_DEG   = 25.0;  // true angle at power-on (firmware doesn't know it)
+constexpr double SIM_TILT_START_DEG  = 20.0;
+constexpr double SIM_PAN_HALL_WIDTH_DEG  = 6.0;
+constexpr double SIM_TILT_HALL_WIDTH_DEG = 5.0;
 
 // ---- Pointing / prediction ----
 constexpr double   MIN_TRACK_DIST_M   = 15.0;  // GUESS: closer than this -> hold last pointing

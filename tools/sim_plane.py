@@ -15,6 +15,9 @@ Outputs (--out):
   /dev/ttyUSB0            straight to the ESP32 (USB serial, --baud); tracker
                           text lines are printed to stdout
 
+Console commands can ride along in the same stream, like typing them:
+  --cmd home --cmd track@25      'home' at t=0, 'track' at t=25 s
+
 Scenarios: circle, overhead, flyaway, dropout.  Needs: pip install pymavlink pyserial
 """
 import argparse
@@ -92,7 +95,15 @@ def main():
     ap.add_argument("--duration", type=float, default=0.0, help="stop after N s (0 = run forever)")
     ap.add_argument("--no-home", action="store_true", help="never send HOME_POSITION")
     ap.add_argument("--sysid", type=int, default=1)
+    ap.add_argument("--cmd", action="append", default=[], metavar="TEXT[@SEC]",
+                    help="send a console command line at SEC seconds (default 0); repeatable")
     args = ap.parse_args()
+
+    cmds = []
+    for c in args.cmd:
+        text, _, at = c.rpartition("@") if "@" in c else (c, "", "0")
+        cmds.append((float(at), text))
+    cmds.sort()
 
     home_lat, home_lon, home_alt = (float(x) for x in args.home.split(","))
     serial_port = None
@@ -122,6 +133,9 @@ def main():
         else:
             e = n = u = ve = vn = vu = 0.0
             sending = True
+
+        while cmds and now >= cmds[0][0]:
+            out.write((cmds.pop(0)[1] + "\n").encode())
 
         if now >= next_hb:
             next_hb += 1.0

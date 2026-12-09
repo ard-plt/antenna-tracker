@@ -1,17 +1,42 @@
-# Antenna tracker firmware (Phases 0, 1, 2)
+# Antenna tracker firmware (Phases 0-2, Phase 3/4 in software)
 
 New code for the antenna tracker. Docs and rules live next door in
 `../antenna-tracker-claude-code/antenna-tracker/` (CLAUDE.md, docs/HARDWARE.md,
 docs/ROADMAP.md); nothing there was changed.
 
 ```bash
-pio test -e native          # 41 host unit tests (tracker_math + telemetry)
-pio run  -e esp32dev        # firmware
+pio test -e native          # 61 host unit tests (tracker_math + telemetry + motion)
+pio run  -e esp32dev        # firmware (real hall sensors on GPIO 32/33)
+pio run  -e esp32dev_sim    # same firmware, simulated hall sensors: runs on a bare board
 pio run  -e native          # host tools (run again after `pio test`, which overwrites the binary), then:
 .pio/build/native/program calc 40.0 30.0 100 39.9 29.85 400     # one-shot az/el
 python3 tools/sim_plane.py --scenario circle --out - | .pio/build/native/program feed
                             # firmware telemetry path on the PC, no board needed
 ```
+
+### Motion without motors (Phase 3)
+
+No drivers, motors or hall sensors yet, so the axis code runs against simulated ones
+(`lib/motion/sim.h`): a stepper with the real speed/acceleration limits and a hall
+sensor that sees a magnet band at a fixed true angle. The head "powers on" at a true
+angle the firmware does not know (`SIM_PAN_START_DEG`), like the real thing.
+
+```bash
+# PC: home, then track the circling plane. true_pan= is the simulator's truth.
+python3 tools/sim_plane.py --scenario circle --out - --parked 8 --cmd home --cmd track@12 \
+    2>/dev/null | .pio/build/native/program feed 200 | python3 tools/tracker_view.py
+# add a fake 3 deg belt slip at t=30 s: --cmd "set slip_pan 3@30"
+```
+On a bare ESP32, flash `esp32dev_sim` and type the same commands in `tracker_console.py`.
+FastAccelStepper really generates STEP/DIR pulses on GPIO 25/26 and 27/14 (scope or LED
+if you like); EN (GPIO 13) goes low on `home`/`zero` and high on any fault.
+
+Console: `home` (hall homing, both axes, then park at 0/0), `zero` (head is at the mark
+and level: take this as 0/0), `north <deg>`, `goto <az> <el>`, `track`, `stop`,
+`set slip_pan|slip_tilt <deg>` (simulator only). Modes: `UNHOMED -> HOMING -> IDLE ->
+TRACKING <-> HOLD`, `FAULT` (drivers off) on homing failure or drift above
+`DRIFT_FAULT_DEG`. Homed TRK lines add `pan=<mech deg> head_az= head_el=`, which
+`tracker_view.py` and `gz_tracker_bridge.py` now draw instead of the target.
 
 ### With the board (Phase 2, no motors)
 
@@ -43,7 +68,14 @@ at 2 Hz and `ST ...` at 1 Hz. Scenarios: `circle`, `overhead`, `flyaway`, `dropo
 | `include/pins.h` | Pin map from HARDWARE.md (DevKit V1, plus the ESP32-S3 fallback) |
 | `include/config.h` | Tunables. Anything marked `GUESS` needs a real number |
 | `src/main.cpp` | Drivers held disabled, non-blocking loop, LED heartbeat, 1 Hz `ST` line, 2 Hz `TRK` line, MAVLink in on USB (or UART2 tap, `POSITION_SOURCE` in config.h), console (`help`, `status`, `trackerpos` work; the rest answer `ERR not implemented yet`) |
-| `src/native/main.cpp` | Host-only `calc` and `feed` tools (not built for the ESP32) |
+| `include/ctl_params.h` | config.h -> motion/telemetry parameters, shared by firmware and host harness |
+| `src/fas_stepper.h` | FastAccelStepper behind `StepperIf`. Turns a reversing `moveTo` (ignored by FAS) into brake-then-move |
+| `src/native/main.cpp` | Host-only `calc` and `feed` tools (not built for the ESP32). `feed` runs the motion code on simulated axes |
+| `lib/motion/` | Arduino-free, tested on the host |
+| `  axis.h` | Degrees on top of steps, soft limits, a software offset for homing/zero/drift (the motor step counter is never rewritten) |
+| `  homing.h` | Hall homing: seek (pan zig-zags +/-20, 40, 80, 160, 180 around the start; tilt searches down), back off, slow approach, rising edge = `-HALL_OFFSET_DEG`. Drift check on every forward hall pass |
+| `  tracker_ctl.h` | Mode state machine + home/zero/north/goto/track/stop. Tracking: `choose_pan` from the current pan target, tilt clamped 0-90, no motion in NEAR/HOLD |
+| `  sim.h` | Simulated stepper, hall sensor and axis (truth + injected slip) |
 | `lib/telemetry/` | Arduino-free, uses MAVLink c_library_v2 (pinned commit) |
 | `  stream_split.h` | One byte stream -> MAVLink frames + console text lines. Bytes inside a frame never become text |
 | `  tracker_state.h` | Follows the first vehicle HEARTBEAT (QGC/GCS heartbeats ignored, or fixed `TARGET_SYSID`), keeps the last GLOBAL_POSITION_INT, picks the tracker position: `trackerpos` > HOME_POSITION > where the plane sat while disarmed. Then lead prediction + az/el |
@@ -70,6 +102,26 @@ at 2 Hz and `ST ...` at 1 Hz. Scenarios: `circle`, `overhead`, `flyaway`, `dropo
 5. ESP32-S3 has no LED pin in HARDWARE.md, so the LED is off there.
 6. Altitudes are AMSL on both sides (GLOBAL_POSITION_INT.alt vs home alt + 1.5 m), which is the same as
    using relative_alt. `trackerpos <lat> <lon> <alt>` takes the antenna's AMSL altitude.
+
+## Phase 3 notes (software done, hardware items open)
+
+- **Still needs the hardware:** DRV8825 Vref, motor direction (flip with the DIR wiring or
+  `setDirectionPin`), EN level at boot, real speed/acceleration, holding torque with the
+  ~400 g payload, real `STEPS_PER_DEG` and hall offsets.
+- **Pan homing needs the head within ~170 deg of the mark at power-on.** The hall sees the
+  magnet once per turn and cannot tell turns apart; from further away it may find the
+  magnet one turn off and the cable-wrap limits would be shifted by 360 deg. Turn the head
+  near the mark by hand (drivers are off at boot) before `home`.
+- **Magnet placement is a GUESS** (`PAN/TILT_HOME_APPROACH_DIR`): pan reference = edge met
+  turning clockwise; tilt magnet at the bottom (0 deg), edge met moving down. Tell the
+  mechanic, or change the two constants.
+- **Drift check** only uses crossings in the approach direction (the other side of the band
+  is one magnet-width away). The edge is taken halfway between two loop samples. On the
+  ESP32, FastAccelStepper's position runs slightly ahead of the step pin at speed, so expect
+  a small speed-dependent error there; measure it on the bench before trusting `DRIFT_WARN_DEG`.
+- `north` is in RAM until Phase 5 (NVS). `goto` is allowed only when homed or zeroed.
+- Tilt shares the axis code (limits 0-90), so Phase 4's software is done too; only the
+  holding check with the payload is open.
 
 ## Phase 2 notes
 

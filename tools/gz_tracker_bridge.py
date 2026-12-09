@@ -16,6 +16,9 @@ watching the boresight hit it):
     because Gazebo joint angles are counter-clockwise seen from above.
   * tilt_joint_rad = radians(el_deg), clamped to 0..90 deg.
 
+When the TRK line carries `pan=.. head_az=.. head_el=..` (Phase 3 firmware, homed),
+the model simply follows the firmware's own pan/tilt angles. Otherwise (older
+firmware) it computes them itself:
 Pan uses the firmware's cable-wrap rule (lib/tracker_math cablewrap.cpp,
 choose_pan): continuous angle, shortest way round, unwind only past +-270 deg.
 Both axes are rate-limited to the firmware's planned motor speeds so the model
@@ -33,6 +36,7 @@ from gz.msgs10.double_pb2 import Double
 from gz.transport13 import Node
 
 TRK = re.compile(r"TRK az=([\d.]+) el=([-\d.]+) d=(\d+)(?: age=(\d+))? src=(\w+) st=(\w+)")
+HEAD = re.compile(r"pan=([-\d.]+) head_az=([\d.]+) head_el=([-\d.]+)")
 
 # Same values as include/config.h
 PAN_LIMIT_DEG = 270.0
@@ -83,7 +87,13 @@ def main():
             if m:
                 if not args.quiet:
                     sys.stdout.write(line)
-                if m[6] == "TRACK":
+                h = HEAD.search(line)
+                if h:
+                    # Phase 3 firmware drives the axes itself: show its real pan/tilt.
+                    with lock:
+                        goal["pan"] = float(h[1])
+                        goal["tilt"] = min(max(float(h[3]), TILT_MIN_DEG), TILT_MAX_DEG)
+                elif m[6] == "TRACK":
                     az, el = float(m[1]), float(m[2])
                     with lock:
                         goal["pan"] = choose_pan(az, goal["pan"])

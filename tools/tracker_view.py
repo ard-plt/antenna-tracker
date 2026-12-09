@@ -2,7 +2,8 @@
 """Live picture of what the tracker is doing, drawn from its TRK lines.
 
 Left:  top-down map, tracker in the middle, north up. Grey trail = where the
-       aircraft has been, red line = where the pan axis points.
+       aircraft has been, red line = where the pan axis points (the head's
+       real angle once homed, else the target az).
 Right: side view of the tilt axis (0-90 deg), aircraft at its elevation.
 
 Feed it TRK lines on stdin, from the host harness or the real tracker:
@@ -22,8 +23,10 @@ import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 
 TRK = re.compile(r"TRK az=([\d.]+) el=([-\d.]+) d=(\d+)(?: age=(\d+))? src=(\w+) st=(\w+)")
+HEAD = re.compile(r"head_az=([\d.]+) head_el=([-\d.]+)")   # Phase 3+: where the head really points
 
-state = {"az": 0.0, "el": 0.0, "d": 0.0, "age": 0, "src": "none", "st": "WAIT", "n": 0}
+state = {"az": 0.0, "el": 0.0, "d": 0.0, "age": 0, "src": "none", "st": "WAIT", "n": 0,
+         "head_az": None, "head_el": None}
 trail = deque(maxlen=600)
 lock = threading.Lock()
 eof = threading.Event()
@@ -40,6 +43,8 @@ def reader():
         az, el, d = float(m[1]), float(m[2]), float(m[3])
         with lock:
             state.update(az=az, el=el, d=d, age=int(m[4] or 0), src=m[5], st=m[6])
+            h = HEAD.search(line)
+            state.update(head_az=float(h[1]) if h else None, head_el=float(h[2]) if h else None)
             state["n"] += 1
             if m[6] == "TRACK":
                 ground = d * math.cos(math.radians(el))
@@ -100,15 +105,19 @@ def main():
             trail_ln.set_data([a for a, _ in tr], [g for _, g in tr])
         th = math.radians(s["az"])
         plane_pt.set_data([th], [ground])
-        pan_ln.set_data([th, th], [0, rmax])
-        tilt = min(max(s["el"], 0.0), 90.0)          # what the tilt axis can do
+        # Red = the head: measured pan/tilt when the firmware reports it, else the target.
+        th_head = math.radians(s["head_az"]) if s["head_az"] is not None else th
+        pan_ln.set_data([th_head, th_head], [0, rmax])
+        tilt = s["head_el"] if s["head_el"] is not None else min(max(s["el"], 0.0), 90.0)
         tr_ = math.radians(tilt)
         tilt_ln.set_data([0, math.cos(tr_)], [0, math.sin(tr_)])
         er = math.radians(max(min(s["el"], 90.0), -20.0))
         side_pt.set_data([0.9 * math.cos(er)], [0.9 * math.sin(er)])
         color = {"TRACK": "tab:green", "NEAR": "tab:orange", "HOLD": "tab:red"}.get(s["st"], "0.3")
         title.set_text(f"{s['st']}   az {s['az']:.1f}\N{DEGREE SIGN}   el {s['el']:.1f}\N{DEGREE SIGN}   "
-                       f"dist {s['d']:.0f} m   fix age {s['age']} ms   src={s['src']}")
+                       f"dist {s['d']:.0f} m   fix age {s['age']} ms   src={s['src']}"
+                       + (f"\nhead az {s['head_az']:.1f}\N{DEGREE SIGN}   el {s['head_el']:.1f}\N{DEGREE SIGN}"
+                          if s["head_az"] is not None else "   (head not homed)"))
         title.set_color(color)
         info.set_text(f"ground range {ground:6.0f} m\nheight above antenna {s['d'] * math.sin(math.radians(s['el'])):5.0f} m")
 

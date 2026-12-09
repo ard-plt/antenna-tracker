@@ -1,0 +1,6 @@
+{
+  "name": "motion",
+  "version": "0.1.0",
+  "description": "Arduino-free axis, homing, drift check and mode logic for the antenna tracker, plus a simulated stepper and hall sensor",
+  "dependencies": [{ "name": "tracker_math" }]
+}
