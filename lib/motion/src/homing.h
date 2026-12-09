@@ -74,6 +74,7 @@ struct DriftEvent {
 class DriftCheck {
  public:
   explicit DriftCheck(const DriftParams& p) : p_(p) {}
+  void set_params(const DriftParams& p) { p_ = p; }
   void reset(const Axis& axis, bool hall);
   DriftEvent update(Axis& axis, bool hall);
 

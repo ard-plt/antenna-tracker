@@ -21,6 +21,7 @@ class Axis {
   Axis(StepperIf& s, const AxisParams& p) : s_(s), p_(p) {}
 
   const AxisParams& params() const { return p_; }
+  void set_params(const AxisParams& p) { p_ = p; }  // speed/accel apply to the next move
   double position_deg() const;
   double target_deg() const { return target_deg_; }
   bool running() const { return s_.running(); }

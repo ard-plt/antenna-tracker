@@ -1,11 +1,11 @@
-# Antenna tracker firmware (Phases 0-2, Phase 3/4 in software)
+# Antenna tracker firmware (software complete; hardware bring-up open)
 
 New code for the antenna tracker. Docs and rules live next door in
 `../antenna-tracker-claude-code/antenna-tracker/` (CLAUDE.md, docs/HARDWARE.md,
 docs/ROADMAP.md); nothing there was changed.
 
 ```bash
-pio test -e native          # 61 host unit tests (tracker_math + telemetry + motion)
+pio test -e native          # 78 host unit tests (math, telemetry, motion, settings, battery, app)
 pio run  -e esp32dev        # firmware (real hall sensors on GPIO 32/33)
 pio run  -e esp32dev_sim    # same firmware, simulated hall sensors: runs on a bare board
 pio run  -e native          # host tools (run again after `pio test`, which overwrites the binary), then:
@@ -13,6 +13,49 @@ pio run  -e native          # host tools (run again after `pio test`, which over
 python3 tools/sim_plane.py --scenario circle --out - | .pio/build/native/program feed
                             # firmware telemetry path on the PC, no board needed
 ```
+
+### Bench test without hardware (Phase 6)
+
+```bash
+python3 tools/bench_test.py     # ~95 s: every scenario through the firmware's own code, pass/fail
+```
+Cases: `circle`, `overhead`, `flyaway`, `dropout` (pointing error head vs. target, HOLD keeps
+the head still), `drift` (2 deg slip corrected, 15 deg slip -> FAULT), `battery` (LOW, CUTOFF
+-> FAULT, `home` refused), `persist` (`set`/`save`/`config`/`trackerpos`). Last run: all pass;
+steady tracking p95 0.1-0.4 deg, straight-overhead pass max 9 deg, re-acquire after an 8 s
+dropout settles within 3 s.
+
+### Settings, battery, status (Phase 5)
+
+`config` lists every runtime setting (`CFG key value unit`, `(changed)` = differs from
+config.h). `set <key> <value>` changes one (range-checked, applied at once), `save` writes
+them to flash (NVS, only changed keys), `defaults` goes back to config.h values (not saved
+until `save`). `north` and `trackerpos` are settings too; `trackerpos clear` goes back to
+HOME_POSITION / the parked spot. `status` prints a full report (mode, fault reason, head,
+tracker position, aircraft, target, battery, hall states, saved/unsaved).
+
+Battery (GPIO 34): averaged, `WARN battery low` under `vbat_warn`, under `vbat_cut` for 2 s ->
+FAULT + `home`/`zero` refused until the pack is above `vbat_warn` again. Under 3 V = no pack
+(board on USB only, e.g. on the bench): a note, not a fault, unless it happens while the
+drivers are on (pack pulled -> FAULT). Calibrate with a multimeter: `set vbat_cal <measured /
+shown>`. Simulator builds take `set vbat <V>` instead of the ADC.
+
+Overhead pass (`overhead_el`, default 75 deg): above it tilt covers for pan lag (takes the
+tilt that puts the beam closest to the aircraft from where pan really is), and when the
+pass is too close to overhead for pan to follow (closest approach < v / (2 x pan speed)),
+pan turns early to the exit side. Simulated over 0-40 m offsets, 80/150 m, 22/30 m/s:
+straight overhead 26-33 deg -> 9-16 deg worst error; side passes unchanged.
+
+### Field tests (Phase 6)
+
+```bash
+python3 tools/tracker_console.py --serial /dev/ttyUSB0 \
+    | python3 tools/field_log.py --mav udpin:127.0.0.1:14571 --out flight1.csv --mark-file marks.txt
+```
+One CSV row per TRK line with SiK RADIO_STATUS (RSSI/noise, ~dBm), aircraft position and
+pointing error; summary (error stats, RSSI by distance) at Ctrl-C. Router endpoint 14571 is in
+`tools/mavlink-router.tracker-udp.conf`. Notes template:
+`../antenna-tracker-claude-code/antenna-tracker/docs/field-tests/TEMPLATE.md`.
 
 ### Motion without motors (Phase 3)
 
@@ -22,7 +65,7 @@ sensor that sees a magnet band at a fixed true angle. The head "powers on" at a 
 angle the firmware does not know (`SIM_PAN_START_DEG`), like the real thing.
 
 ```bash
-# PC: home, then track the circling plane. true_pan= is the simulator's truth.
+# PC: home, then track the circling plane.
 python3 tools/sim_plane.py --scenario circle --out - --parked 8 --cmd home --cmd track@12 \
     2>/dev/null | .pio/build/native/program feed 200 | python3 tools/tracker_view.py
 # add a fake 3 deg belt slip at t=30 s: --cmd "set slip_pan 3@30"
@@ -33,7 +76,7 @@ if you like); EN (GPIO 13) goes low on `home`/`zero` and high on any fault.
 
 Console: `home` (hall homing, both axes, then park at 0/0), `zero` (head is at the mark
 and level: take this as 0/0), `north <deg>`, `goto <az> <el>`, `track`, `stop`,
-`set slip_pan|slip_tilt <deg>` (simulator only). Modes: `UNHOMED -> HOMING -> IDLE ->
+`set slip_pan|slip_tilt <deg>` and `set vbat <V>` (simulator only). Modes: `UNHOMED -> HOMING -> IDLE ->
 TRACKING <-> HOLD`, `FAULT` (drivers off) on homing failure or drift above
 `DRIFT_FAULT_DEG`. Homed TRK lines add `pan=<mech deg> head_az= head_el=`, which
 `tracker_view.py` and `gz_tracker_bridge.py` now draw instead of the target.
@@ -67,8 +110,10 @@ at 2 Hz and `ST ...` at 1 Hz. Scenarios: `circle`, `overhead`, `flyaway`, `dropo
 |---|---|
 | `include/pins.h` | Pin map from HARDWARE.md (DevKit V1, plus the ESP32-S3 fallback) |
 | `include/config.h` | Tunables. Anything marked `GUESS` needs a real number |
-| `src/main.cpp` | Drivers held disabled, non-blocking loop, LED heartbeat, 1 Hz `ST` line, 2 Hz `TRK` line, MAVLink in on USB (or UART2 tap, `POSITION_SOURCE` in config.h), console (`help`, `status`, `trackerpos` work; the rest answer `ERR not implemented yet`) |
-| `include/ctl_params.h` | config.h -> motion/telemetry parameters, shared by firmware and host harness |
+| `src/main.cpp` | Hardware glue only: serial (USB, or UART2 tap via `POSITION_SOURCE`), stepper engine, hall pins (or simulated), battery ADC, EN pin, LED. Drivers disabled first thing at boot |
+| `src/nvs_store.h` | Settings flash store (Preferences, namespace `tracker`) |
+| `include/ctl_params.h` | config.h -> default settings and app/motion parameters, shared by firmware and host harness |
+| `lib/app/tracker_app.h` | The whole tracker minus hardware: console, settings + save, battery, telemetry -> aim -> axes, TRK/ST/STATUS/CFG lines. Firmware and host harness run this same code |
 | `src/fas_stepper.h` | FastAccelStepper behind `StepperIf`. Turns a reversing `moveTo` (ignored by FAS) into brake-then-move |
 | `src/native/main.cpp` | Host-only `calc` and `feed` tools (not built for the ESP32). `feed` runs the motion code on simulated axes |
 | `lib/motion/` | Arduino-free, tested on the host |
@@ -76,6 +121,10 @@ at 2 Hz and `ST ...` at 1 Hz. Scenarios: `circle`, `overhead`, `flyaway`, `dropo
 | `  homing.h` | Hall homing: seek (pan zig-zags +/-20, 40, 80, 160, 180 around the start; tilt searches down), back off, slow approach, rising edge = `-HALL_OFFSET_DEG`. Drift check on every forward hall pass |
 | `  tracker_ctl.h` | Mode state machine + home/zero/north/goto/track/stop. Tracking: `choose_pan` from the current pan target, tilt clamped 0-90, no motion in NEAR/HOLD |
 | `  sim.h` | Simulated stepper, hall sensor and axis (truth + injected slip) |
+| `  settings.h` | Runtime settings table (key, range, unit), load/save over a `KvStore` |
+| `  battery.h` | Averaged pack voltage -> OK / LOW / CUTOFF (latched, 2 s hold) / NOPACK |
+| `tools/bench_test.py` | Phase 6 bench test on the PC, pass/fail |
+| `tools/field_log.py` | Field-test CSV logger (TRK + SiK RSSI + position) |
 | `lib/telemetry/` | Arduino-free, uses MAVLink c_library_v2 (pinned commit) |
 | `  stream_split.h` | One byte stream -> MAVLink frames + console text lines. Bytes inside a frame never become text |
 | `  tracker_state.h` | Follows the first vehicle HEARTBEAT (QGC/GCS heartbeats ignored, or fixed `TARGET_SYSID`), keeps the last GLOBAL_POSITION_INT, picks the tracker position: `trackerpos` > HOME_POSITION > where the plane sat while disarmed. Then lead prediction + az/el |
@@ -119,7 +168,7 @@ at 2 Hz and `ST ...` at 1 Hz. Scenarios: `circle`, `overhead`, `flyaway`, `dropo
   is one magnet-width away). The edge is taken halfway between two loop samples. On the
   ESP32, FastAccelStepper's position runs slightly ahead of the step pin at speed, so expect
   a small speed-dependent error there; measure it on the bench before trusting `DRIFT_WARN_DEG`.
-- `north` is in RAM until Phase 5 (NVS). `goto` is allowed only when homed or zeroed.
+- `goto` is allowed only when homed or zeroed.
 - Tilt shares the axis code (limits 0-90), so Phase 4's software is done too; only the
   holding check with the payload is open.
 
@@ -135,7 +184,6 @@ at 2 Hz and `ST ...` at 1 Hz. Scenarios: `circle`, `overhead`, `flyaway`, `dropo
   250 ms lead. After 3 s without a fix it holds (`st=HOLD`).
 - **Overhead pass:** azimuth flips 180 deg at the top (tilt only goes to 90 deg). That is Phase 5's
   overhead-pass strategy.
-- `trackerpos` is kept in RAM until Phase 5 adds NVS.
 - **ArduCopter SITL check (laptop, 2026-12-07):** locked to sysid 1 and ignored the GCS heartbeat,
   12 552 messages with no CRC errors, az/el followed a 30 m climb and a 100 m move north. HOME_POSITION
   arrived by itself when the EKF origin was set, but **no GLOBAL_POSITION_INT came until a GCS requested

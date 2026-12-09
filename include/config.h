@@ -59,6 +59,11 @@ constexpr double HOME_BACKOFF_DEG        = 5.0;
 constexpr double HOME_LEG_MAX_DEG        = 60.0;  // backoff / slow approach give up after this
 constexpr uint32_t HOME_TIMEOUT_MS       = 120000;
 
+// Overhead pass (lib/motion/tracker_ctl.h): above this elevation tilt covers for
+// pan lag, and on passes too close for pan to follow, pan turns early. 90 = off.
+constexpr double OVERHEAD_EL_DEG        = 75.0;  // GUESS
+constexpr double OVERHEAD_MIN_SPEED_MPS = 3.0;
+
 constexpr double TRACK_DEADBAND_DEG = 0.05;  // re-command an axis when its target moves more
 constexpr uint32_t AIM_PERIOD_MS    = 20;    // tracking target update, 50 Hz
 
@@ -85,6 +90,13 @@ constexpr double   TRACKER_HEIGHT_M   = 1.5;   // GUESS: antenna height above ta
 constexpr double VBAT_DIVIDER_RATIO = (100.0 + 33.0) / 33.0;  // 12.6 V -> 3.13 V
 constexpr double VBAT_WARN_V        = 10.2;
 constexpr double VBAT_CUTOFF_V      = 9.6;
+constexpr double VBAT_CAL           = 1.0;   // set vbat_cal after checking with a multimeter
+constexpr double VBAT_NOPACK_V      = 3.0;   // below: no pack, board on USB only
+constexpr double VBAT_HYST_V        = 0.2;
+constexpr uint32_t VBAT_CUTOFF_HOLD_MS = 2000;  // short dips (motor start) don't cut off
+constexpr uint32_t VBAT_TAU_MS      = 1000;  // averaging
+constexpr uint32_t VBAT_PERIOD_MS   = 50;    // ADC read period
+constexpr double SIM_VBAT_V         = 11.8;  // simulator builds: `set vbat <V>` to change
 
 // ---- Status LED ----
 constexpr uint32_t LED_HEARTBEAT_PERIOD_MS = 1000;

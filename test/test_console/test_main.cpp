@@ -17,6 +17,10 @@ void test_simple_commands() {
   TEST_ASSERT_TRUE(parse_command("Stop").type == CmdType::kStop);
   TEST_ASSERT_TRUE(parse_command("save").type == CmdType::kSave);
   TEST_ASSERT_TRUE(parse_command("help").type == CmdType::kHelp);
+  TEST_ASSERT_TRUE(parse_command("config").type == CmdType::kConfig);
+  TEST_ASSERT_TRUE(parse_command("Defaults").type == CmdType::kDefaults);
+  TEST_ASSERT_TRUE(parse_command("trackerpos clear").type == CmdType::kTrackerPosClear);
+  TEST_ASSERT_TRUE(parse_command("trackerpos clear 1").type == CmdType::kError);
 }
 
 void test_empty_lines() {

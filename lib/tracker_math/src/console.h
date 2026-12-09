@@ -2,8 +2,10 @@
 //
 // Commands (CLAUDE.md "Console"):
 //   status | home | zero | track | stop | save | help
+//   config                         list settings, defaults: back to config.h values
 //   north <deg>                    azimuth that pan zero points at, [0, 360)
 //   trackerpos <lat> <lon> <alt>   tracker position, deg / deg / m
+//   trackerpos clear               forget it, use HOME_POSITION / parked spot again
 //   goto <az_deg> <el_deg>
 //   set <key> <value>              key validated later by the config module
 // Words are case-insensitive, separated by spaces or tabs.
@@ -23,6 +25,9 @@ enum class CmdType {
   kStop,
   kSave,
   kHelp,
+  kConfig,
+  kDefaults,
+  kTrackerPosClear,
   kNorth,
   kTrackerPos,
   kGoto,

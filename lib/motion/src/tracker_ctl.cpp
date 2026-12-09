@@ -33,6 +33,21 @@ TrackerCtl::TrackerCtl(StepperIf& pan, StepperIf& tilt, const CtlParams& p, Line
       tilt_drift_(DriftParams{p.tilt_home.approach_dir, p.tilt_home.hall_deg, p.drift_warn_deg,
                               p.drift_fault_deg}) {}
 
+void TrackerCtl::set_params(const CtlParams& p) {
+  p_ = p;
+  pan_.set_params(p.pan);
+  tilt_.set_params(p.tilt);
+  if (mode_ != Mode::kHoming) {
+    pan_home_ = Homing(p.pan_home);
+    tilt_home_ = Homing(p.tilt_home);
+  }
+  pan_drift_.set_params(DriftParams{p.pan_home.approach_dir, p.pan_home.hall_deg,
+                                    p.drift_warn_deg, p.drift_fault_deg});
+  tilt_drift_.set_params(DriftParams{p.tilt_home.approach_dir, p.tilt_home.hall_deg,
+                                     p.drift_warn_deg, p.drift_fault_deg});
+  have_cmd_ = false;
+}
+
 void TrackerCtl::say(const char* fmt, ...) {
   char buf[112];
   va_list ap;
@@ -63,6 +78,10 @@ void TrackerCtl::fault(const char* reason) {
 bool TrackerCtl::command(const Command& c, uint32_t now_ms, bool hall_pan, bool hall_tilt) {
   switch (c.type) {
     case CmdType::kHome:
+      if (inhibit_ != nullptr) {
+        say("ERR %s", inhibit_);
+        return true;
+      }
       if (mode_ == Mode::kHoming) {
         say("ERR already homing");
         return true;
@@ -77,6 +96,10 @@ bool TrackerCtl::command(const Command& c, uint32_t now_ms, bool hall_pan, bool 
       return true;
 
     case CmdType::kZero:
+      if (inhibit_ != nullptr) {
+        say("ERR %s", inhibit_);
+        return true;
+      }
       if (mode_ == Mode::kHoming || pan_.running() || tilt_.running()) {
         say("ERR moving, stop first");
         return true;
@@ -121,6 +144,7 @@ bool TrackerCtl::command(const Command& c, uint32_t now_ms, bool hall_pan, bool 
       }
       mode_ = Mode::kTracking;
       have_cmd_ = false;
+      overhead_ = false;
       say("OK track");
       return true;
 
@@ -166,15 +190,49 @@ void TrackerCtl::drift(DriftCheck& d, Axis& a, bool hall, const char* name) {
   }
 }
 
-void TrackerCtl::aim_at(double az_deg, double el_deg, bool force) {
-  const PanMove m = choose_pan(az_deg, north_deg_, pan_.target_deg(), p_.pan.max_deg,
+void TrackerCtl::aim_at(const Aim& aim) {
+  constexpr double kOverheadHystDeg = 3.0;
+  constexpr double kDeg = 180.0 / 3.14159265358979323846;
+  const double el_deg = aim.el_deg;
+  if (p_.overhead_el_deg < 90.0) {
+    if (!overhead_ && el_deg >= p_.overhead_el_deg) {
+      overhead_ = true;
+      // Straight-line closest approach from here: is the pass too close for pan?
+      const double e = aim.horiz_m * std::sin(aim.az_deg / kDeg);
+      const double n = aim.horiz_m * std::cos(aim.az_deg / kDeg);
+      const double v = std::hypot(aim.vn_mps, aim.ve_mps);
+      const bool closing = e * aim.ve_mps + n * aim.vn_mps < 0.0;
+      const double cross_m = v > 0.0 ? std::fabs(e * aim.vn_mps - n * aim.ve_mps) / v : 0.0;
+      const double pan_rad_s = p_.pan.max_speed_deg_s / kDeg;
+      overhead_early_ = closing && v >= p_.overhead_min_speed_mps && cross_m < v / (2.0 * pan_rad_s);
+      say("INFO overhead pass, closest %.0f m%s", cross_m,
+          overhead_early_ ? ": pan turns to the exit side early" : "");
+    } else if (overhead_ && el_deg < p_.overhead_el_deg - kOverheadHystDeg) {
+      overhead_ = false;
+      say("INFO overhead pass done");
+    }
+  }
+  double pan_az = aim.az_deg;
+  if (overhead_ && overhead_early_ &&
+      std::hypot(aim.vn_mps, aim.ve_mps) >= p_.overhead_min_speed_mps) {
+    pan_az = std::atan2(aim.ve_mps, aim.vn_mps) * kDeg;
+  }
+  const PanMove m = choose_pan(pan_az, north_deg_, pan_.target_deg(), p_.pan.max_deg,
                                p_.pan_unwind_margin_deg);
-  const double tilt = clamp_tilt_deg(el_deg, p_.tilt.min_deg, p_.tilt.max_deg);
-  if (force || !have_cmd_ || std::fabs(m.target_pan_deg - last_pan_cmd_) > p_.track_deadband_deg) {
+  double tilt = el_deg;
+  if (overhead_) {
+    // Pan is d degrees away from the aircraft (it lags near the zenith). The tilt
+    // that gets the beam closest is atan2(sin el, cos el * cos d): el when d = 0,
+    // straight up once d >= 90.
+    const double d = (aim.az_deg - head_az_deg()) / kDeg;
+    tilt = std::atan2(std::sin(el_deg / kDeg), std::cos(el_deg / kDeg) * std::cos(d)) * kDeg;
+  }
+  tilt = clamp_tilt_deg(tilt, p_.tilt.min_deg, p_.tilt.max_deg);
+  if (!have_cmd_ || std::fabs(m.target_pan_deg - last_pan_cmd_) > p_.track_deadband_deg) {
     last_pan_cmd_ = pan_.goto_deg(m.target_pan_deg);
     if (m.unwinding) say("INFO unwind pan to %.1f", last_pan_cmd_);
   }
-  if (force || !have_cmd_ || std::fabs(tilt - last_tilt_cmd_) > p_.track_deadband_deg) {
+  if (!have_cmd_ || std::fabs(tilt - last_tilt_cmd_) > p_.track_deadband_deg) {
     last_tilt_cmd_ = tilt_.goto_deg(tilt);
   }
   have_cmd_ = true;
@@ -221,7 +279,7 @@ void TrackerCtl::update(uint32_t now_ms, bool hall_pan, bool hall_tilt, const Ai
   if (mode_ == Mode::kTracking || mode_ == Mode::kHold) {
     if (aim.valid) {
       mode_ = Mode::kTracking;
-      aim_at(aim.az_deg, aim.el_deg, false);
+      aim_at(aim);
     } else {
       mode_ = Mode::kHold;  // keep pointing where we are
     }

@@ -2,7 +2,8 @@
 """Fake ArduPlane that streams MAVLink to the antenna tracker (Phase 2 bench tool).
 
 Sends what the tracker listens to: HEARTBEAT (1 Hz), GLOBAL_POSITION_INT
-(--rate Hz) and HOME_POSITION (every 5 s, unless --no-home). Also sends a
+(--rate Hz) and HOME_POSITION (every 5 s, unless --no-home), plus a SiK-style
+RADIO_STATUS (1 Hz, weaker with range) for tools/field_log.py. Also sends a
 QGC-style GCS heartbeat (sysid 255) so the tracker's vehicle filter is exercised.
 The plane sits disarmed at home for --parked seconds, then arms and flies.
 
@@ -118,9 +119,10 @@ def main():
 
     plane = mavlink2.MAVLink(out, srcSystem=args.sysid, srcComponent=1)
     gcs = mavlink2.MAVLink(out, srcSystem=255, srcComponent=190)
+    radio = mavlink2.MAVLink(out, srcSystem=51, srcComponent=68)  # SiK radio
 
     t0 = time.monotonic()
-    next_pos = next_hb = next_home = next_truth = 0.0
+    next_pos = next_hb = next_home = next_truth = next_radio = 0.0
     rx = b""
     while True:
         now = time.monotonic() - t0
@@ -160,6 +162,14 @@ def main():
                     int(now * 1000) & 0xFFFFFFFF, int(lat * 1e7), int(lon * 1e7),
                     int((home_alt + u) * 1000), int(u * 1000),
                     int(vn * 100), int(ve * 100), int(-vu * 100), hdg)
+
+        if flying and now >= next_radio:
+            # SiK-style RADIO_STATUS from the ground radio (sysid 51), weaker with range.
+            next_radio += 1.0
+            rng = max(math.hypot(e, n, u), 1.0)
+            dbm = -40.0 - 20.0 * math.log10(rng / 10.0)
+            raw = max(0, min(254, int((dbm + 127.0) * 1.9)))
+            radio.radio_status_send(raw, max(0, raw - 6), 100, 40, 38, 0, 0)
 
         if now >= next_truth:
             next_truth += 1.0

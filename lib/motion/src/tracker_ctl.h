@@ -25,12 +25,26 @@ struct CtlParams {
   double pan_unwind_margin_deg;
   double drift_warn_deg, drift_fault_deg;
   double track_deadband_deg;       // re-command an axis only when its target moved this much
+  // Overhead pass (tilt stops at 90, so near the zenith pan must swing up to
+  // 180 deg). Above overhead_el_deg:
+  //  - tilt covers for pan lag: it takes the angle that gets the beam closest
+  //    to the aircraft from where pan really is (up to 90).
+  //  - if the pass is so close to overhead that pan cannot follow the azimuth
+  //    (closest approach < v / (2 * pan speed)), pan turns early to the side the
+  //    aircraft flies toward. Decided once when the pass starts.
+  // 90 = off. Tested over 0-40 m offsets, 80/150 m height, 22/30 m/s:
+  // worst error 33 -> 16 deg right overhead, never worse than plain tracking by
+  // more than ~2 deg.
+  double overhead_el_deg;
+  double overhead_min_speed_mps;   // slower than this (hover): never turn early
 };
 
 // Where the antenna should point (from TrackerState). valid=false -> hold still.
 struct Aim {
   bool valid;
   double az_deg, el_deg;
+  double vn_mps, ve_mps;  // aircraft ground velocity, for the overhead pass
+  double horiz_m;         // ground distance tracker -> aircraft
 };
 
 class LineSink {
@@ -47,6 +61,11 @@ class TrackerCtl {
   bool command(const Command& c, uint32_t now_ms, bool hall_pan, bool hall_tilt);
   void update(uint32_t now_ms, bool hall_pan, bool hall_tilt, const Aim& aim);
   void fault(const char* reason);
+  // New tunables (from `set`). Speeds apply to the next move, hall offsets at the next home.
+  void set_params(const CtlParams& p);
+  void set_north(double north_deg) { north_deg_ = north_deg; have_cmd_ = false; }
+  // Non-null: refuse home/zero with this reason (e.g. battery cutoff).
+  void set_inhibit(const char* reason) { inhibit_ = reason; }
 
   Mode mode() const { return mode_; }
   bool homed() const { return homed_; }
@@ -56,11 +75,13 @@ class TrackerCtl {
   double north_deg() const { return north_deg_; }
   double head_az_deg() const;
   const char* fault_reason() const { return fault_; }
+  bool overhead() const { return overhead_; }
+  const CtlParams& params() const { return p_; }
 
  private:
   void say(const char* fmt, ...);
   void drift(DriftCheck& d, Axis& a, bool hall, const char* name);
-  void aim_at(double az_deg, double el_deg, bool force);
+  void aim_at(const Aim& aim);
   bool can_move() const;
 
   Axis pan_, tilt_;
@@ -76,6 +97,9 @@ class TrackerCtl {
   bool have_cmd_ = false;
   double last_pan_cmd_ = 0.0, last_tilt_cmd_ = 0.0;
   const char* fault_ = "";
+  const char* inhibit_ = nullptr;
+  bool overhead_ = false;
+  bool overhead_early_ = false;  // this pass: pan turns to the exit side early
 };
 
 }  // namespace trk

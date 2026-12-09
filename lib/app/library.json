@@ -1,0 +1,6 @@
+{
+  "name": "app",
+  "version": "0.1.0",
+  "description": "Arduino-free tracker application: settings, console, battery, telemetry -> motion, status lines. Shared by the ESP32 firmware and the host harness",
+  "dependencies": [{ "name": "telemetry" }, { "name": "motion" }, { "name": "tracker_math" }]
+}

@@ -65,7 +65,8 @@ constexpr Simple kSimple[] = {
     {"status", CmdType::kStatus}, {"home", CmdType::kHome},
     {"zero", CmdType::kZero},     {"track", CmdType::kTrack},
     {"stop", CmdType::kStop},     {"save", CmdType::kSave},
-    {"help", CmdType::kHelp},
+    {"help", CmdType::kHelp},     {"config", CmdType::kConfig},
+    {"defaults", CmdType::kDefaults},
 };
 
 }  // namespace
@@ -96,6 +97,7 @@ Command parse_command(const char* line) {
   }
 
   if (std::strcmp(cmd, "trackerpos") == 0) {
+    if (nargs == 1 && std::strcmp(t.tok[1], "clear") == 0) return make(CmdType::kTrackerPosClear);
     if (nargs != 3) return fail("usage: trackerpos <lat> <lon> <alt_m>");
     Command c = make(CmdType::kTrackerPos);
     for (size_t i = 0; i < 3; ++i) {
