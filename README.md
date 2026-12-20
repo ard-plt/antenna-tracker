@@ -1,8 +1,7 @@
 # Antenna tracker firmware (software complete; hardware bring-up open)
 
-New code for the antenna tracker. Docs and rules live next door in
-`../antenna-tracker-claude-code/antenna-tracker/` (CLAUDE.md, docs/HARDWARE.md,
-docs/ROADMAP.md); nothing there was changed.
+Firmware and tools for the antenna tracker. Rules are in `CLAUDE.md`; hardware, wiring
+and bring-up steps are in `docs/` (HARDWARE.md, BRINGUP.md, ROADMAP.md).
 
 ```bash
 pio test -e native          # 78 host unit tests (math, telemetry, motion, settings, battery, app)
@@ -55,7 +54,7 @@ python3 tools/tracker_console.py --serial /dev/ttyUSB0 \
 One CSV row per TRK line with SiK RADIO_STATUS (RSSI/noise, ~dBm), aircraft position and
 pointing error; summary (error stats, RSSI by distance) at Ctrl-C. Router endpoint 14571 is in
 `tools/mavlink-router.tracker-udp.conf`. Notes template:
-`../antenna-tracker-claude-code/antenna-tracker/docs/field-tests/TEMPLATE.md`.
+`docs/field-tests/TEMPLATE.md`.
 
 ### Motion without motors (Phase 3)
 

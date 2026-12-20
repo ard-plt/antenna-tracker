@@ -1,3 +1,8 @@
 .pio/
 .vscode/
 __pycache__/
+*.pyc
+.env
+secrets/
+*.tlog
+.claude/settings.local.json
