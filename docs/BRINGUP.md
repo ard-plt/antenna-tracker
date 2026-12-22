@@ -85,8 +85,9 @@ Commands go to the console with `pio device monitor -b 115200`.
   - `set vbat_cal <meter/shown>`, then `save`.
 
 ### Stage C: drivers fitted, motors **unplugged**
-- [ ] Switch the pack on. Measure Vref between the trimpot and GND and set it to **0.40 V**
-      (0.8 A). Do both drivers.
+- [ ] ESP32 on USB first: SLP/RST take their 3.3 V from it, and a sleeping DRV8825 reads
+      Vref = 0 V. Then switch the motor supply on, measure Vref between the trimpot and GND
+      and set it to **0.40 V** (0.8 A). Do both drivers.
 - [ ] `status` shows `en=0`, and GPIO 13 measures about 3.3 V (drivers disabled).
 
 ### Stage D: motors connected, magnets **not** mounted yet
