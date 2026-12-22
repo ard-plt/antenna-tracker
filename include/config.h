@@ -24,6 +24,7 @@ constexpr double MICROSTEPS               = 16.0;   // hard-wired M0=0 M1=0 M2=1
 constexpr double BELT_RATIO               = 4.0;    // 1:4 belt reduction
 constexpr double STEPS_PER_DEG =
     MOTOR_FULL_STEPS_PER_REV * MICROSTEPS * BELT_RATIO / 360.0;  // 35.56 steps/deg
+constexpr uint16_t DIR_CHANGE_DELAY_US = 20;  // DRV8825 needs >=650 ns DIR setup; margin
 
 constexpr double PAN_LIMIT_DEG     = 270.0;  // soft limits +/-PAN_LIMIT_DEG from pan zero
 constexpr double PAN_UNWIND_MARGIN_DEG = 3.0;  // GUESS: hold at limit instead of unwinding

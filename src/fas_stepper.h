@@ -9,10 +9,11 @@
 
 class FasStepper : public trk::StepperIf {
  public:
-  bool attach(FastAccelStepperEngine& engine, int step_pin, int dir_pin) {
+  bool attach(FastAccelStepperEngine& engine, int step_pin, int dir_pin,
+              uint16_t dir_delay_us) {
     s_ = engine.stepperConnectToPin(static_cast<uint8_t>(step_pin));
     if (s_ == nullptr) return false;
-    s_->setDirectionPin(static_cast<uint8_t>(dir_pin));
+    s_->setDirectionPin(static_cast<uint8_t>(dir_pin), true, dir_delay_us);
     return true;
   }
 

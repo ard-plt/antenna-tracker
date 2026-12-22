@@ -132,8 +132,8 @@ void setup() {
   }
 
   g_engine.init();
-  const bool steppers_ok = g_pan_motor.attach(g_engine, PIN_PAN_STEP, PIN_PAN_DIR) &&
-                           g_tilt_motor.attach(g_engine, PIN_TILT_STEP, PIN_TILT_DIR);
+  const bool steppers_ok = g_pan_motor.attach(g_engine, PIN_PAN_STEP, PIN_PAN_DIR, DIR_CHANGE_DELAY_US) &&
+                           g_tilt_motor.attach(g_engine, PIN_TILT_STEP, PIN_TILT_DIR, DIR_CHANGE_DELAY_US);
   const bool nvs_ok = g_store.begin();
 
   Serial.printf("Antenna tracker src=%s hall=%s\n",
