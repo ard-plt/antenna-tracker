@@ -5,7 +5,6 @@ __pycache__/
 .env
 secrets/
 *.tlog
-.claude/settings.local.json
 
 # Test logs and field notes stay local: they can hold real GPS positions
 *.csv
@@ -19,5 +18,6 @@ docs/field-tests/*
 *.step
 *.3mf
 
-# Local notes for Claude Code
+# Local files for Claude Code
 /CLAUDE.md
+/.claude/
