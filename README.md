@@ -5,10 +5,24 @@ and bring-up steps are in `docs/` (HARDWARE.md, BRINGUP.md, ROADMAP.md).
 
 ## Mechanical design
 
-3D-printed PETG parts, 5:1 gears on both axes. The pictures are rendered from the print files and not to a common
-scale; single pictures are in `docs/images/mechanics/`. The 3D files themselves are not in this repo.
+3D-printed PETG parts, 5:1 gears on both axes. The pictures are rendered from the print files; the 3D files
+themselves are not in this repo. The dark blocks are the two NEMA 17 motors, drawn as plain shapes. Cables, screws
+and the antenna are not shown.
+
+| Front | Back |
+|---|---|
+| ![Assembled tracker, front](docs/images/mechanics/assembled-front.png) | ![Assembled tracker, back](docs/images/mechanics/assembled-back.png) |
+
+<details>
+<summary>Exploded view and single parts</summary>
+
+![Exploded view](docs/images/mechanics/exploded.png)
+
+The 12 printed parts, not to a common scale (one picture each in `docs/images/mechanics/`):
 
 ![The 12 printed parts](docs/images/mechanics/parts-overview.png)
+
+</details>
 
 ## Build and test
 
