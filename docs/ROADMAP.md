@@ -1,6 +1,6 @@
 # Roadmap
 
-Work top to bottom. Code lives in `../../../antenna-tracker-fw/` (Phases 0-2 done 2026-12-07; Phase 3/4 software done 2026-12-09 on simulated motors and hall sensors; Phase 5 and the no-hardware part of Phase 6 done 2026-12-09; hardware items open). Each phase ends with: build passes, `pio test -e native` passes, checkboxes
+Work top to bottom. (Phases 0-2 done 2026-12-07; Phase 3/4 software done 2026-12-09 on simulated motors and hall sensors; Phase 5 and the no-hardware part of Phase 6 done 2026-12-09; hardware items open). Each phase ends with: build passes, `pio test -e native` passes, checkboxes
 ticked, commit.
 
 ## Phase 0 — Skeleton

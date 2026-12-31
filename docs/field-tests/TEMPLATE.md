@@ -1,6 +1,7 @@
 # Field test YYYY-MM-DD — <place>
 
 Copy this file to `YYYY-MM-DD-<place>.md`. Keep the CSV from `tools/field_log.py` next to it.
+Both stay on your computer: git ignores them, because they can hold real positions.
 
 ## Setup
 - Firmware commit: `git -C antenna-tracker-fw log -1 --oneline` →

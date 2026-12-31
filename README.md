@@ -3,6 +3,15 @@
 Firmware and tools for the antenna tracker. Rules are in `CLAUDE.md`; hardware, wiring
 and bring-up steps are in `docs/` (HARDWARE.md, BRINGUP.md, ROADMAP.md).
 
+## Mechanical design
+
+3D-printed PETG parts, 5:1 gears on both axes. The pictures are rendered from the print files and not to a common
+scale; single pictures are in `docs/images/mechanics/`. The 3D files themselves are not in this repo.
+
+![The 12 printed parts](docs/images/mechanics/parts-overview.png)
+
+## Build and test
+
 ```bash
 pio test -e native          # 91 host unit tests (math, telemetry, motion, settings, battery, app)
 pio run  -e esp32dev        # firmware (real hall sensors on GPIO 32/33)
@@ -207,3 +216,8 @@ at 2 Hz and `ST ...` at 1 Hz. Scenarios: `circle`, `overhead`, `flyaway`, `dropo
 - **For Phase 3/4:** while NEAR/HOLD the tracker repeats the last valid az/el, which can be -90 deg
   elevation from a GPS fix taken while parked. The axis code must clamp tilt to 0-90 deg
   (`clamp_tilt_deg`) and not move while NEAR.
+
+## License
+
+MIT, see `LICENSE`. It covers the code and documentation, not the mechanical design or its pictures in
+`docs/images/mechanics/`.

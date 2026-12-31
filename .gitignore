@@ -6,3 +6,15 @@ __pycache__/
 secrets/
 *.tlog
 .claude/settings.local.json
+
+# Test logs and field notes stay local: they can hold real GPS positions
+*.csv
+*.log
+*.bin
+marks*.txt
+docs/field-tests/*
+!docs/field-tests/TEMPLATE.md
+# 3D files are not published, only pictures (docs/images/mechanics)
+*.stl
+*.step
+*.3mf
