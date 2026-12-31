@@ -14,6 +14,7 @@ struct AxisParams {
   double min_deg, max_deg;   // soft limits for goto_deg
   double max_speed_deg_s;
   double accel_deg_s2;
+  bool reversed;             // the motor counts down when the axis angle goes up
 };
 
 class Axis {
@@ -21,7 +22,8 @@ class Axis {
   Axis(StepperIf& s, const AxisParams& p) : s_(s), p_(p) {}
 
   const AxisParams& params() const { return p_; }
-  void set_params(const AxisParams& p) { p_ = p; }  // speed/accel apply to the next move
+  // Speed/accel apply to the next move. Changing `reversed` keeps the current angle; only do it at a standstill.
+  void set_params(const AxisParams& p);
   double position_deg() const;
   double target_deg() const { return target_deg_; }
   bool running() const { return s_.running(); }
@@ -39,6 +41,8 @@ class Axis {
 
  private:
   int32_t motor_steps(double deg) const;
+  int32_t count() const { return p_.reversed ? -s_.position() : s_.position(); }  // + = axis angle up
+  void send(int32_t count) { s_.move_to(p_.reversed ? -count : count); }
   StepperIf& s_;
   AxisParams p_;
   int32_t offset_steps_ = 0;

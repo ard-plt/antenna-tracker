@@ -11,6 +11,8 @@ constexpr int PIN_TILT_DIR   = 7;
 constexpr int PIN_DRIVERS_EN = 15;  // shared, active low, 10k pull-up
 constexpr int PIN_HALL_PAN   = 12;  // INPUT_PULLUP, active low
 constexpr int PIN_HALL_TILT  = 13;
+constexpr int PIN_FLT_PAN    = 10;  // DRV8825 FLT, INPUT_PULLUP, active low; read when flt_wired=1
+constexpr int PIN_FLT_TILT   = 11;
 constexpr int PIN_SIK_RX     = 39;  // UART1 RX, listen-only tap
 constexpr int PIN_SIK_TX     = -1;  // never driven
 constexpr int PIN_VBAT_ADC   = 1;
@@ -24,6 +26,8 @@ constexpr int PIN_TILT_DIR   = 14;
 constexpr int PIN_DRIVERS_EN = 13;  // shared, active low, 10k pull-up -> disabled at boot
 constexpr int PIN_HALL_PAN   = 32;  // INPUT_PULLUP, active low
 constexpr int PIN_HALL_TILT  = 33;
+constexpr int PIN_FLT_PAN    = 18;  // DRV8825 FLT, INPUT_PULLUP, active low; read when flt_wired=1
+constexpr int PIN_FLT_TILT   = 19;
 constexpr int PIN_SIK_RX     = 16;  // UART2 RX, listen-only tap
 constexpr int PIN_SIK_TX     = 17;  // reserved, NOT connected in tap mode
 constexpr int PIN_VBAT_ADC   = 34;  // ADC1, input only, divider 100k/33k

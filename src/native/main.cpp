@@ -8,6 +8,9 @@
 //       hall sensors, and prints TRK lines plus the console replies.
 //       e.g.  python3 tools/sim_plane.py --scenario circle --out -
 //                 --cmd home --cmd track@25 | program feed      (one line)
+//   program replay latency_ms age_ms [age_ms ...]
+//       reads fixes "boot_ms,rx_ms,e,n,u,ve,vn,vu" and prints, per fix and age, where both
+//       predictors put the aircraft: "e,n" straight, "e,n" turn (tools/predict_compare.py)
 #include <poll.h>
 #include <unistd.h>
 
@@ -42,6 +45,30 @@ int calc(int argc, char** argv) {
   std::printf("E %.1f m  N %.1f m  U %.1f m\n", enu.e_m, enu.n_m, enu.u_m);
   std::printf("az %.2f deg  el %.2f deg  slant %.1f m  ground %.1f m\n", trk::az_for_print(p.az_deg, 0.01), p.el_deg,
               p.slant_m, p.horiz_m);
+  return 0;
+}
+
+int replay(int argc, char** argv) {
+  if (argc < 4) {
+    std::fprintf(stderr, "usage: %s replay latency_ms age_ms [age_ms ...]\n", argv[0]);
+    return 2;
+  }
+  const uint32_t latency = static_cast<uint32_t>(std::atoi(argv[2]));
+  trk::TurnFilter filter;
+  double boot, rx;
+  trk::EnuFix f{};
+  while (std::scanf("%lf,%lf,%lf,%lf,%lf,%lf,%lf,%lf", &boot, &rx, &f.pos.e_m, &f.pos.n_m, &f.pos.u_m,
+                    &f.ve_mps, &f.vn_mps, &f.vu_mps) == 8) {
+    f.t_ms = static_cast<uint32_t>(rx);
+    filter.update(f.ve_mps, f.vn_mps, static_cast<uint32_t>(boot), f.t_ms);
+    for (int i = 3; i < argc; ++i) {
+      const uint32_t now = f.t_ms + static_cast<uint32_t>(std::atoi(argv[i]));
+      const trk::Enu a = trk::predict(f, now, latency, UINT32_MAX).pos;
+      const trk::Enu b = trk::predict_turn(f, filter, now, latency, UINT32_MAX).pos;
+      std::printf("%s%.2f,%.2f,%.2f,%.2f", i > 3 ? "," : "", a.e_m, a.n_m, b.e_m, b.n_m);
+    }
+    std::printf("\n");
+  }
   return 0;
 }
 
@@ -118,6 +145,7 @@ int feed(int argc, char** argv) {
 int main(int argc, char** argv) {
   if (argc >= 2 && std::strcmp(argv[1], "calc") == 0) return calc(argc, argv);
   if (argc >= 2 && std::strcmp(argv[1], "feed") == 0) return feed(argc, argv);
-  std::fprintf(stderr, "usage: %s calc ... | feed [period_ms]\n", argv[0]);
+  if (argc >= 2 && std::strcmp(argv[1], "replay") == 0) return replay(argc, argv);
+  std::fprintf(stderr, "usage: %s calc ... | feed [period_ms] | replay ...\n", argv[0]);
   return 2;
 }

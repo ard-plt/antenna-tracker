@@ -11,12 +11,12 @@
 
 using namespace trk;
 
-constexpr double kSpd = 200.0 * 16.0 * 4.0 / 360.0;
+constexpr double kSpd = 200.0 * 16.0 * 5.0 / 360.0;
 
 CtlParams params() {
   CtlParams p{};
-  p.pan = AxisParams{kSpd, -270.0, 270.0, 90.0, 180.0};
-  p.tilt = AxisParams{kSpd, 0.0, 90.0, 45.0, 90.0};
+  p.pan = AxisParams{kSpd, -270.0, 270.0, 90.0, 180.0, false};
+  p.tilt = AxisParams{kSpd, 0.0, 90.0, 45.0, 90.0, false};
   p.pan_home = HomingParams{0, 20.0, 180.0, 30.0, 3.0, +1, 5.0, 60.0, -7.5, 120000};
   p.tilt_home = HomingParams{-1, 0.0, 120.0, 15.0, 2.0, -1, 4.0, 40.0, 0.0, 60000};
   p.pan_unwind_margin_deg = 3.0;

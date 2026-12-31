@@ -16,6 +16,7 @@ struct TrackerParams {
   uint32_t deadreckon_max_ms;   // older fix -> HOLD
   double tracker_height_m;      // antenna height above the aircraft's home / parked spot
   uint8_t target_sysid;         // 0 = lock to the first vehicle HEARTBEAT seen
+  bool turn_predict;            // true: follow turns (turn_filter.h), false: straight line
 };
 
 // Position of the aircraft as reported by GLOBAL_POSITION_INT.
@@ -75,6 +76,7 @@ class TrackerState {
   bool armed_ = false;
   bool have_fix_ = false;
   TargetFix fix_{};
+  TurnFilter turn_;      // always fed, so switching it on needs no warm-up
   bool have_home_ = false;
   GeoPoint home_{};      // AMSL
   bool have_parked_ = false;

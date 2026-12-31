@@ -72,6 +72,8 @@ class TrackerCtl {
   bool drivers_enabled() const { return drivers_; }
   double pan_deg() const { return pan_.position_deg(); }
   double tilt_deg() const { return tilt_.position_deg(); }
+  bool pan_running() const { return pan_.running(); }
+  bool tilt_running() const { return tilt_.running(); }
   double north_deg() const { return north_deg_; }
   double head_az_deg() const;
   const char* fault_reason() const { return fault_; }

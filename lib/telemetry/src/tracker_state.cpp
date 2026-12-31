@@ -46,6 +46,7 @@ void TrackerState::on_message(const mavlink_message_t& msg, uint32_t now_ms) {
     fix_.ve_mps = g.vy * 0.01;
     fix_.vd_mps = g.vz * 0.01;
     fix_.t_ms = now_ms;
+    turn_.update(fix_.ve_mps, fix_.vn_mps, g.time_boot_ms, now_ms);
     have_fix_ = true;
     if (!armed_) {
       parked_ = {fix_.lat_deg, fix_.lon_deg, fix_.alt_amsl_m};
@@ -107,7 +108,10 @@ TrackOutput TrackerState::update(uint32_t now_ms) {
   ef.vu_mps = -fix_.vd_mps;
   ef.t_ms = fix_.t_ms;
 
-  const Prediction pr = predict(ef, now_ms, params_.latency_ms, params_.deadreckon_max_ms);
+  const Prediction pr =
+      params_.turn_predict
+          ? predict_turn(ef, turn_, now_ms, params_.latency_ms, params_.deadreckon_max_ms)
+          : predict(ef, now_ms, params_.latency_ms, params_.deadreckon_max_ms);
   out.state = pr.state;
   out.age_ms = pr.age_ms;
   out.pointing = enu_to_pointing(pr.pos, params_.min_dist_m, last_az_deg_, last_el_deg_);

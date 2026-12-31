@@ -16,14 +16,18 @@ struct Settings {
   double trk_lat, trk_lon, trk_alt;
   double tracker_h_m;    // antenna height above take-off point
   double latency_ms, deadreckon_ms, min_dist_m;
+  double turn_pred;      // 1 = predict along the turn, 0 = straight line
   double overhead_el;    // above this elevation: tilt 90, pan to exit side (90 = off)
   // Motion
   double pan_speed, pan_accel, tilt_speed, tilt_accel;  // deg/s, deg/s^2
+  double pan_rev, tilt_rev;    // 1 = this motor turns the other way
   double pan_hall_off, tilt_hall_off;                   // deg, applied at the next `home`
   double drift_warn, drift_fault;                       // deg
   // Battery
   double vbat_warn, vbat_cut;  // V
   double vbat_cal;             // multiplies the ADC reading (calibrate with a multimeter)
+  // Drivers
+  double flt_wired;            // 1 = the DRV8825 FLT pins are wired and watched
 };
 
 struct SettingDef {

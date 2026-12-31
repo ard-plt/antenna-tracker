@@ -24,14 +24,14 @@ TrackerApp::TrackerApp(StepperIf& pan, StepperIf& tilt, KvStore& store, LineSink
       saved_(defaults),
       tracker_(TrackerParams{defaults.min_dist_m, static_cast<uint32_t>(defaults.latency_ms),
                              static_cast<uint32_t>(defaults.deadreckon_ms), defaults.tracker_h_m,
-                             cfg.target_sysid}),
+                             cfg.target_sysid, defaults.turn_pred > 0.5}),
       ctl_(pan, tilt, cfg.ctl, out),
       bat_(cfg.battery) {
   sim_vbat_v = cfg.sim_vbat_v;
 }
 
 void TrackerApp::say(const char* fmt, ...) {
-  char buf[112];
+  char buf[176];
   va_list ap;
   va_start(ap, fmt);
   std::vsnprintf(buf, sizeof(buf), fmt, ap);
@@ -57,7 +57,7 @@ void TrackerApp::begin(uint32_t now_ms) {
 void TrackerApp::apply() {
   tracker_.set_params(TrackerParams{s_.min_dist_m, static_cast<uint32_t>(s_.latency_ms),
                                     static_cast<uint32_t>(s_.deadreckon_ms), s_.tracker_h_m,
-                                    cfg_.target_sysid});
+                                    cfg_.target_sysid, s_.turn_pred > 0.5});
   if (s_.trk_set > 0.5) {
     tracker_.set_manual_origin(s_.trk_lat, s_.trk_lon, s_.trk_alt);
   } else {
@@ -69,6 +69,8 @@ void TrackerApp::apply() {
   p.pan.accel_deg_s2 = s_.pan_accel;
   p.tilt.max_speed_deg_s = s_.tilt_speed;
   p.tilt.accel_deg_s2 = s_.tilt_accel;
+  p.pan.reversed = s_.pan_rev > 0.5;
+  p.tilt.reversed = s_.tilt_rev > 0.5;
   p.pan_home.hall_deg = -s_.pan_hall_off;  // pan zero = hall edge + offset
   p.tilt_home.hall_deg = -s_.tilt_hall_off;
   p.drift_warn_deg = s_.drift_warn;
@@ -149,6 +151,10 @@ void TrackerApp::handle(const Command& c, uint32_t now_ms) {
         say("ERR busy homing");
         return;
       }
+      if (reverse_blocked(defaults_) != nullptr) {
+        say("ERR defaults: %s", reverse_blocked(defaults_));
+        return;
+      }
       s_ = defaults_;
       apply();
       say("OK defaults loaded (not saved: `save` to keep)");
@@ -159,11 +165,33 @@ void TrackerApp::handle(const Command& c, uint32_t now_ms) {
   }
 }
 
+// Reversing a motor away from 0 would leave the counted angle on the wrong side of
+// the mark. At 0 both directions agree, and without a start position nothing is counted.
+const char* TrackerApp::reverse_blocked(const Settings& next) const {
+  const bool pan = (next.pan_rev > 0.5) != (s_.pan_rev > 0.5);
+  const bool tilt = (next.tilt_rev > 0.5) != (s_.tilt_rev > 0.5);
+  if (!pan && !tilt) return nullptr;
+  const Mode m = ctl_.mode();
+  if (m == Mode::kTracking || m == Mode::kHold || ctl_.pan_running() || ctl_.tilt_running()) {
+    return "stop first, then change the motor direction";
+  }
+  if (ctl_.homed() && ((pan && std::fabs(ctl_.pan_deg()) > 0.1) ||
+                       (tilt && std::fabs(ctl_.tilt_deg()) > 0.1))) {
+    return "go back to the start position first (pan 0, tilt 0)";
+  }
+  return nullptr;
+}
+
 void TrackerApp::handle_set(const Command& c) {
   if (cfg_.simulated) {
     if (std::strcmp(c.key, "slip_pan") == 0 || std::strcmp(c.key, "slip_tilt") == 0) {
       (c.key[5] == 'p' ? sim_slip_pan_deg : sim_slip_tilt_deg) += c.args[0];
       say("OK sim: %s axis slips %+.1f deg", c.key + 5, c.args[0]);
+      return;
+    }
+    if (std::strcmp(c.key, "flt_pan") == 0 || std::strcmp(c.key, "flt_tilt") == 0) {
+      sim_flt[c.key[4] == 'p' ? 0 : 1] = c.args[0] > 0.5;
+      say("OK sim: %s driver FLT %s", c.key + 4, c.args[0] > 0.5 ? "low (fault)" : "high (ok)");
       return;
     }
     if (std::strcmp(c.key, "vbat") == 0) {
@@ -190,6 +218,7 @@ void TrackerApp::handle_set(const Command& c) {
       break;
   }
   const char* bad = settings_check(next);
+  if (bad == nullptr) bad = reverse_blocked(next);
   if (bad != nullptr) {
     say("ERR set: %s", bad);
     return;
@@ -235,6 +264,15 @@ void TrackerApp::print_status(uint32_t now_ms) {
     say("STATUS target az=%.1f el=%.1f d=%.0f st=%s", az_for_print(track_.pointing.az_deg, 0.1),
         track_.pointing.el_deg, track_.pointing.slant_m, track_state_name(track_));
   }
+  if (s_.flt_wired > 0.5) {
+    say("STATUS drivers outputs=%s pan=%s tilt=%s moving_pan=%d moving_tilt=%d",
+        ctl_.drivers_enabled() ? "on" : "off", flt_[0] ? "FAULT" : "ok", flt_[1] ? "FAULT" : "ok",
+        ctl_.pan_running() ? 1 : 0, ctl_.tilt_running() ? 1 : 0);
+  } else {
+    say("STATUS drivers outputs=%s pan=? tilt=? (FLT pins not wired) moving_pan=%d moving_tilt=%d",
+        ctl_.drivers_enabled() ? "on" : "off", ctl_.pan_running() ? 1 : 0,
+        ctl_.tilt_running() ? 1 : 0);
+  }
   say("STATUS battery %.2f V %s, hall pan=%d tilt=%d%s, settings %s", bat_.volts(),
       bat_state_name(bat_.state()), hall_pan_ ? 1 : 0, hall_tilt_ ? 1 : 0,
       cfg_.simulated ? " (SIMULATED)" : "", unsaved() ? "UNSAVED" : "saved");
@@ -265,10 +303,10 @@ void TrackerApp::print_st(uint32_t now_ms) {
   const bool hb = tracker_.have_heartbeat() && now_ms - tracker_.last_heartbeat_ms() < 3000;
   // Keep it short: the laptop side shares this port with MAVLink.
   say("ST mode=%s up_s=%lu loop_hz=%lu msg_hz=%lu hb=%d arm=%d crc_err=%lu en=%d pan=%.1f "
-      "tilt=%.1f bat=%.1f%s%s%s%s",
+      "tilt=%.1f flt=%s bat=%.1f%s%s%s%s",
       mode_name(ctl_.mode()), static_cast<unsigned long>(now_ms / 1000), loop_hz, msg_hz,
       hb ? 1 : 0, tracker_.armed() ? 1 : 0, static_cast<unsigned long>(crc_errors_),
-      ctl_.drivers_enabled() ? 1 : 0, ctl_.pan_deg(), ctl_.tilt_deg(), bat_.volts(),
+      ctl_.drivers_enabled() ? 1 : 0, ctl_.pan_deg(), ctl_.tilt_deg(), flt_name(), bat_.volts(),
       bat_.state() == BatState::kOk ? "" : " ", bat_.state() == BatState::kOk ? "" : bat_state_name(bat_.state()),
       unsaved() ? " unsaved" : "", cfg_.simulated ? " SIM" : "");
   last_st_ms_ = now_ms;
@@ -310,11 +348,43 @@ void TrackerApp::battery_update(double vbat_v, uint32_t now_ms) {
   }
 }
 
+const char* TrackerApp::flt_name() const {
+  if (s_.flt_wired < 0.5) return "na";
+  return flt_[0] && flt_[1] ? "both" : flt_[0] ? "pan" : flt_[1] ? "tilt" : "ok";
+}
+
+// DRV8825 FLT: over temperature clears by itself, over current stays until the
+// motor supply is switched off and on. A driver with a dead coil or no motor
+// plugged in does NOT show here.
+void TrackerApp::driver_update(uint32_t now_ms) {
+  static const char* const kReason[2] = {"pan driver FLT: too hot, short circuit or low supply",
+                                         "tilt driver FLT: too hot, short circuit or low supply"};
+  static const char* const kAxis[2] = {"pan", "tilt"};
+  for (int i = 0; i < 2; ++i) {
+    const bool low = s_.flt_wired > 0.5 && (cfg_.simulated ? sim_flt[i] : flt_pin_[i]);
+    if (low != flt_low_[i]) {
+      flt_low_[i] = low;
+      flt_since_ms_[i] = now_ms;
+    }
+    const bool bad = low && (flt_[i] || now_ms - flt_since_ms_[i] >= cfg_.flt_hold_ms);
+    if (bad != flt_[i]) {
+      flt_[i] = bad;
+      if (!bad) {
+        say("INFO %s driver FLT cleared", kAxis[i]);
+      } else if (!ctl_.drivers_enabled()) {
+        say("WARN %s driver FLT (outputs off)", kAxis[i]);
+      }
+    }
+    if (bad && ctl_.drivers_enabled()) ctl_.fault(kReason[i]);
+  }
+}
+
 void TrackerApp::update(uint32_t now_ms, bool hall_pan, bool hall_tilt, double vbat_v) {
   ++loops_;
   hall_pan_ = hall_pan;
   hall_tilt_ = hall_tilt;
   battery_update(vbat_v, now_ms);
+  driver_update(now_ms);
   if (now_ms - last_aim_ms_ >= cfg_.aim_period_ms) {
     last_aim_ms_ = now_ms;
     track_ = tracker_.update(now_ms);

@@ -4,8 +4,18 @@
 
 namespace trk {
 
+void Axis::set_params(const AxisParams& p) {
+  if (p.reversed == p_.reversed) {  // leave the offset alone: the motor may be stepping between two reads
+    p_ = p;
+    return;
+  }
+  const int32_t steps = count() + offset_steps_;
+  p_ = p;
+  offset_steps_ = steps - count();
+}
+
 double Axis::position_deg() const {
-  return static_cast<double>(s_.position() + offset_steps_) / p_.steps_per_deg;
+  return static_cast<double>(count() + offset_steps_) / p_.steps_per_deg;
 }
 
 int32_t Axis::motor_steps(double deg) const {
@@ -19,7 +29,7 @@ double Axis::goto_deg(double deg) {
   goto_active_ = true;
   s_.set_speed_hz(static_cast<uint32_t>(std::lround(p_.max_speed_deg_s * p_.steps_per_deg)));
   s_.set_accel(static_cast<uint32_t>(std::lround(p_.accel_deg_s2 * p_.steps_per_deg)));
-  s_.move_to(motor_steps(deg));
+  send(motor_steps(deg));
   return deg;
 }
 
@@ -28,12 +38,12 @@ void Axis::move_by_deg(double delta_deg, double speed_deg_s) {
   target_deg_ = position_deg() + delta_deg;
   s_.set_speed_hz(static_cast<uint32_t>(std::lround(std::fabs(speed_deg_s) * p_.steps_per_deg)));
   s_.set_accel(static_cast<uint32_t>(std::lround(p_.accel_deg_s2 * p_.steps_per_deg)));
-  s_.move_to(s_.position() + static_cast<int32_t>(std::lround(delta_deg * p_.steps_per_deg)));
+  send(count() + static_cast<int32_t>(std::lround(delta_deg * p_.steps_per_deg)));
 }
 
 void Axis::set_position_deg(double deg) {
-  offset_steps_ = static_cast<int32_t>(std::lround(deg * p_.steps_per_deg)) - s_.position();
-  if (goto_active_ && s_.running()) s_.move_to(motor_steps(target_deg_));
+  offset_steps_ = static_cast<int32_t>(std::lround(deg * p_.steps_per_deg)) - count();
+  if (goto_active_ && s_.running()) send(motor_steps(target_deg_));
 }
 
 }  // namespace trk

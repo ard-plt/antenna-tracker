@@ -15,12 +15,15 @@ const SettingDef kDefs[] = {
     {"tracker_h", &Settings::tracker_h_m, -50.0, 50.0, "m"},
     {"latency", &Settings::latency_ms, 0.0, 2000.0, "ms"},
     {"deadreckon", &Settings::deadreckon_ms, 0.0, 30000.0, "ms"},
+    {"turn_pred", &Settings::turn_pred, 0.0, 1.0, "0/1"},
     {"min_dist", &Settings::min_dist_m, 1.0, 500.0, "m"},
     {"overhead_el", &Settings::overhead_el, 45.0, 90.0, "deg"},
     {"pan_speed", &Settings::pan_speed, 1.0, 180.0, "deg/s"},
     {"pan_accel", &Settings::pan_accel, 1.0, 1000.0, "deg/s2"},
     {"tilt_speed", &Settings::tilt_speed, 1.0, 180.0, "deg/s"},
     {"tilt_accel", &Settings::tilt_accel, 1.0, 1000.0, "deg/s2"},
+    {"pan_rev", &Settings::pan_rev, 0.0, 1.0, "0/1"},
+    {"tilt_rev", &Settings::tilt_rev, 0.0, 1.0, "0/1"},
     {"pan_hall_off", &Settings::pan_hall_off, -180.0, 180.0, "deg"},
     {"tilt_hall_off", &Settings::tilt_hall_off, -45.0, 45.0, "deg"},
     {"drift_warn", &Settings::drift_warn, 0.1, 20.0, "deg"},
@@ -28,6 +31,7 @@ const SettingDef kDefs[] = {
     {"vbat_warn", &Settings::vbat_warn, 6.0, 13.0, "V"},
     {"vbat_cut", &Settings::vbat_cut, 6.0, 13.0, "V"},
     {"vbat_cal", &Settings::vbat_cal, 0.5, 1.5, "x"},
+    {"flt_wired", &Settings::flt_wired, 0.0, 1.0, "0/1"},
 };
 
 bool in_range(const SettingDef& d, double v) {

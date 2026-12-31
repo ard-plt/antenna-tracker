@@ -13,9 +13,9 @@ using namespace trk;
 void setUp() {}
 void tearDown() {}
 
-constexpr double kSpd = 200.0 * 16.0 * 4.0 / 360.0;  // 35.56 steps/deg, as config.h
-const AxisParams kPan{kSpd, -270.0, 270.0, 90.0, 180.0};
-const AxisParams kTilt{kSpd, 0.0, 90.0, 45.0, 90.0};
+constexpr double kSpd = 200.0 * 16.0 * 5.0 / 360.0;  // 44.44 steps/deg, as config.h
+const AxisParams kPan{kSpd, -270.0, 270.0, 90.0, 180.0, false};
+const AxisParams kTilt{kSpd, 0.0, 90.0, 45.0, 90.0, false};
 constexpr double kPanHall = -7.5;  // PAN_HALL_OFFSET_DEG = 7.5
 
 HomingParams pan_homing() {
@@ -64,7 +64,7 @@ HomingRun run_homing(Rig& r, Homing& h) {
 
 void test_sim_trapezoid_timing() {
   SimStepper m;
-  m.set_speed_hz(3200);  // 90 deg/s
+  m.set_speed_hz(3200);  // 1 s to cover the distance
   m.set_accel(6400);     // 180 deg/s^2
   m.move_to(3200);       // 90 deg: 0.5 s ramp + 0.5 s ramp + 0.5 s cruise = 1.5 s
   double vmax = 0.0;
@@ -239,6 +239,36 @@ void test_drift_ignores_downward_crossing() {
   TEST_ASSERT_EQUAL(static_cast<int>(DriftEvent::Kind::kNone), static_cast<int>(e.kind));
 }
 
+void test_reversed_axis_same_angles_opposite_motor() {
+  SimStepper fwd, rev;
+  AxisParams p = kPan;
+  Axis a(fwd, p);
+  p.reversed = true;
+  Axis b(rev, p);
+  auto settle = [&] { for (int i = 0; i < 20000 && (a.running() || b.running()); ++i) { fwd.advance(0.001); rev.advance(0.001); } };
+  a.goto_deg(90.0);
+  b.goto_deg(90.0);
+  settle();
+  TEST_ASSERT_EQUAL_INT32(4000, fwd.position());  // 90 deg at 5:1 = 1.25 motor turns
+  TEST_ASSERT_EQUAL_INT32(-4000, rev.position());
+  TEST_ASSERT_DOUBLE_WITHIN(0.02, 90.0, b.position_deg());
+  b.set_position_deg(10.0);  // zeroing works on the reversed counter too
+  b.move_by_deg(5.0, 30.0);
+  settle();
+  TEST_ASSERT_DOUBLE_WITHIN(0.03, 15.0, b.position_deg());
+  TEST_ASSERT_TRUE(rev.position() < -4000);
+  b.goto_deg(-400.0);  // soft limits stay in axis degrees
+  settle();
+  TEST_ASSERT_DOUBLE_WITHIN(0.02, -270.0, b.position_deg());
+
+  p.reversed = false;  // switching keeps the angle and does not move the motor
+  const int32_t raw = rev.position();
+  b.set_params(p);
+  settle();
+  TEST_ASSERT_DOUBLE_WITHIN(0.02, -270.0, b.position_deg());
+  TEST_ASSERT_EQUAL_INT32(raw, rev.position());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_sim_trapezoid_timing);
@@ -254,5 +284,6 @@ int main() {
   RUN_TEST(test_drift_large_is_corrected);
   RUN_TEST(test_drift_huge_is_fault);
   RUN_TEST(test_drift_ignores_downward_crossing);
+  RUN_TEST(test_reversed_axis_same_angles_opposite_motor);
   return UNITY_END();
 }

@@ -17,11 +17,14 @@ inline trk::Settings default_settings() {
   s.latency_ms = LINK_LATENCY_MS;
   s.deadreckon_ms = DEADRECKON_MAX_MS;
   s.min_dist_m = MIN_TRACK_DIST_M;
+  s.turn_pred = TURN_PREDICT;
   s.overhead_el = OVERHEAD_EL_DEG;
   s.pan_speed = PAN_MAX_SPEED_DEG_S;
   s.pan_accel = PAN_ACCEL_DEG_S2;
   s.tilt_speed = TILT_MAX_SPEED_DEG_S;
   s.tilt_accel = TILT_ACCEL_DEG_S2;
+  s.pan_rev = PAN_REVERSED;
+  s.tilt_rev = TILT_REVERSED;
   s.pan_hall_off = PAN_HALL_OFFSET_DEG;
   s.tilt_hall_off = TILT_HALL_OFFSET_DEG;
   s.drift_warn = DRIFT_WARN_DEG;
@@ -29,15 +32,16 @@ inline trk::Settings default_settings() {
   s.vbat_warn = VBAT_WARN_V;
   s.vbat_cut = VBAT_CUTOFF_V;
   s.vbat_cal = VBAT_CAL;
+  s.flt_wired = FLT_WIRED;
   return s;
 }
 
 inline trk::CtlParams make_ctl_params() {
   trk::CtlParams p{};
   p.pan = trk::AxisParams{STEPS_PER_DEG, -PAN_LIMIT_DEG, PAN_LIMIT_DEG, PAN_MAX_SPEED_DEG_S,
-                          PAN_ACCEL_DEG_S2};
+                          PAN_ACCEL_DEG_S2, PAN_REVERSED > 0.5};
   p.tilt = trk::AxisParams{STEPS_PER_DEG, TILT_MIN_DEG, TILT_MAX_DEG, TILT_MAX_SPEED_DEG_S,
-                           TILT_ACCEL_DEG_S2};
+                           TILT_ACCEL_DEG_S2, TILT_REVERSED > 0.5};
   // Axis angle of the hall edge: pan zero = hall edge + offset.
   p.pan_home = trk::HomingParams{0,
                                  PAN_HOME_SEEK_FIRST_DEG,
@@ -79,6 +83,7 @@ inline trk::AppConfig make_app_config(bool simulated, uint32_t trk_period_ms) {
   c.status_period_ms = STATUS_PERIOD_MS;
   c.simulated = simulated;
   c.sim_vbat_v = SIM_VBAT_V;
+  c.flt_hold_ms = FLT_HOLD_MS;
   return c;
 }
 

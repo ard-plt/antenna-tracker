@@ -12,6 +12,7 @@ ticked, commit.
 - [x] `geo.h`: lat/lon/alt → local ENU relative to tracker home
 - [x] `pointing.h`: ENU → azimuth/elevation, distance≈0 and overhead handled
 - [x] `predict.h`: lead prediction with velocity + latency, dead-reckoning timeout
+- [x] `turn_filter.h`: turn-aware prediction (Kalman filter), compared with straight-line in SITL
 - [x] `cablewrap.h`: shortest legal pan move within ±PAN_LIMIT_DEG, unwind logic
 - [x] `console.h`: serial command parser
 - [x] Unit tests for all of the above

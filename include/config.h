@@ -21,9 +21,12 @@ constexpr uint8_t TARGET_SYSID = 0;  // 0 = follow the first vehicle HEARTBEAT (
 // ---- Mechanics (docs/HARDWARE.md "Motion numbers") ----
 constexpr double MOTOR_FULL_STEPS_PER_REV = 200.0;
 constexpr double MICROSTEPS               = 16.0;   // hard-wired M0=0 M1=0 M2=1
-constexpr double BELT_RATIO               = 4.0;    // 1:4 belt reduction
+constexpr double GEAR_RATIO               = 85.0 / 17.0;  // 5:1, both axes: 17-tooth pinion, 85-tooth gear
 constexpr double STEPS_PER_DEG =
-    MOTOR_FULL_STEPS_PER_REV * MICROSTEPS * BELT_RATIO / 360.0;  // 35.56 steps/deg
+    MOTOR_FULL_STEPS_PER_REV * MICROSTEPS * GEAR_RATIO / 360.0;  // 44.44 steps/deg
+// 1 = this motor turns the other way (one gear pair reverses it). Runtime: `set pan_rev 1`, `set tilt_rev 1`.
+constexpr double PAN_REVERSED  = 0.0;  // GUESS: check on the mechanism (pan + = clockwise from above)
+constexpr double TILT_REVERSED = 0.0;  // GUESS: check on the mechanism (tilt + = up)
 constexpr uint16_t DIR_CHANGE_DELAY_US = 20;  // DRV8825 needs >=650 ns DIR setup; margin
 
 constexpr double PAN_LIMIT_DEG     = 270.0;  // soft limits +/-PAN_LIMIT_DEG from pan zero
@@ -41,7 +44,7 @@ constexpr double TILT_ACCEL_DEG_S2    = 90.0;  // GUESS: tune on the bench (Phas
 constexpr double PAN_HALL_OFFSET_DEG  = 0.0;   // GUESS: measured after assembly
 constexpr double TILT_HALL_OFFSET_DEG = 0.0;   // GUESS: measured after assembly
 constexpr double DRIFT_WARN_DEG       = 1.0;   // GUESS: half the +/-2 deg pointing budget
-constexpr double DRIFT_FAULT_DEG      = 10.0;  // GUESS: more than this = slipped belt -> FAULT
+constexpr double DRIFT_FAULT_DEG      = 10.0;  // GUESS: more than this = lost steps or a slipped gear -> FAULT
 
 // Where the magnets sit is up to the mechanics. Approach dir = direction of the
 // final slow pass; its rising hall edge is the reference (also for the drift check).
@@ -85,6 +88,7 @@ constexpr double SIM_TILT_HALL_WIDTH_DEG = 5.0;
 constexpr double   MIN_TRACK_DIST_M   = 15.0;  // GUESS: closer than this -> hold last pointing
 constexpr uint32_t LINK_LATENCY_MS    = 250;   // GUESS: SiK 57600 + router + parse
 constexpr uint32_t DEADRECKON_MAX_MS  = 3000;  // GUESS: then HOLD
+constexpr double   TURN_PREDICT       = 1.0;   // 1 = predict along turns, 0 = straight line
 constexpr double   TRACKER_HEIGHT_M   = 1.5;   // GUESS: antenna height above take-off point
 
 // ---- Battery (3S Li-ion) ----
@@ -98,6 +102,10 @@ constexpr uint32_t VBAT_CUTOFF_HOLD_MS = 2000;  // short dips (motor start) don'
 constexpr uint32_t VBAT_TAU_MS      = 1000;  // averaging
 constexpr uint32_t VBAT_PERIOD_MS   = 50;    // ADC read period
 constexpr double SIM_VBAT_V         = 11.8;  // simulator builds: `set vbat <V>` to change
+
+// ---- Driver fault pins (DRV8825 FLT) ----
+constexpr double FLT_WIRED          = 0.0;   // `set flt_wired 1` once both FLT wires are fitted
+constexpr uint32_t FLT_HOLD_MS      = 50;    // low this long = real, not a noise spike
 
 // ---- Status LED ----
 constexpr uint32_t LED_HEARTBEAT_PERIOD_MS = 1000;

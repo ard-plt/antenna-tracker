@@ -4,7 +4,7 @@ Firmware and tools for the antenna tracker. Rules are in `CLAUDE.md`; hardware, 
 and bring-up steps are in `docs/` (HARDWARE.md, BRINGUP.md, ROADMAP.md).
 
 ```bash
-pio test -e native          # 78 host unit tests (math, telemetry, motion, settings, battery, app)
+pio test -e native          # 91 host unit tests (math, telemetry, motion, settings, battery, app)
 pio run  -e esp32dev        # firmware (real hall sensors on GPIO 32/33)
 pio run  -e esp32dev_sim    # same firmware, simulated hall sensors: runs on a bare board
 pio run  -e native          # host tools (run again after `pio test`, which overwrites the binary), then:
@@ -39,6 +39,13 @@ FAULT + `home`/`zero` refused until the pack is above `vbat_warn` again. Under 3
 drivers are on (pack pulled -> FAULT). Calibrate with a multimeter: `set vbat_cal <measured /
 shown>`. Simulator builds take `set vbat <V>` instead of the ADC.
 
+Drivers: `flt_wired 1` watches the DRV8825 FLT pins (GPIO 18/19, HARDWARE.md). Low for 50 ms with the drivers on ->
+FAULT, drivers off. `ST ... flt=ok|pan|tilt|both|na` (`na` = not wired, so not known) and a `STATUS drivers` line.
+Simulator builds: `set flt_pan 1`, `set flt_tilt 1`.
+
+Motor direction: `pan_rev`, `tilt_rev` (0/1) turn a motor the other way, instead of swapping a coil. Only accepted while
+that axis stands at 0 or has no start position yet; angles, limits and homing stay the same.
+
 Overhead pass (`overhead_el`, default 75 deg): above it tilt covers for pan lag (takes the
 tilt that puts the beam closest to the aircraft from where pan really is), and when the
 pass is too close to overhead for pan to follow (closest approach < v / (2 x pan speed)),
@@ -67,7 +74,7 @@ angle the firmware does not know (`SIM_PAN_START_DEG`), like the real thing.
 # PC: home, then track the circling plane.
 python3 tools/sim_plane.py --scenario circle --out - --parked 8 --cmd home --cmd track@12 \
     2>/dev/null | .pio/build/native/program feed 200 | python3 tools/tracker_view.py
-# add a fake 3 deg belt slip at t=30 s: --cmd "set slip_pan 3@30"
+# add a fake 3 deg slip at t=30 s: --cmd "set slip_pan 3@30"
 ```
 On a bare ESP32, flash `esp32dev_sim` and type the same commands in `tracker_console.py`.
 FastAccelStepper really generates STEP/DIR pulses on GPIO 25/26 and 27/14 (scope or LED
@@ -123,6 +130,8 @@ at 2 Hz and `ST ...` at 1 Hz. Scenarios: `circle`, `overhead`, `flyaway`, `dropo
 | `  settings.h` | Runtime settings table (key, range, unit), load/save over a `KvStore` |
 | `  battery.h` | Averaged pack voltage -> OK / LOW / CUTOFF (latched, 2 s hold) / NOPACK |
 | `tools/bench_test.py` | Phase 6 bench test on the PC, pass/fail |
+| `tools/predict_compare.py` | Straight-line against turn-aware prediction on made-up or recorded flights, using the C++ code |
+| `tools/sitl_track.py` | Records such a flight from ArduPlane SITL (own ports) |
 | `tools/field_log.py` | Field-test CSV logger (TRK + SiK RSSI + position) |
 | `lib/telemetry/` | Arduino-free, uses MAVLink c_library_v2 (pinned commit) |
 | `  stream_split.h` | One byte stream -> MAVLink frames + console text lines. Bytes inside a frame never become text |
@@ -133,6 +142,7 @@ at 2 Hz and `ST ...` at 1 Hz. Scenarios: `circle`, `overhead`, `flyaway`, `dropo
 | `  geo.h` | lat/lon/alt to local ENU. Exact WGS84 via ECEF, so no flat-earth limit and earth curvature is included (about -31 m at 20 km) |
 | `  pointing.h` | ENU to az/el/distance. Az 0 = true north, clockwise. Too close (< `min_dist_m`) returns `valid=false` and the previous az/el; straight overhead keeps the previous az with el 90. No NaN |
 | `  predict.h` | Lead = velocity x (fix age + latency). After `DEADRECKON_MAX_MS` it returns HOLD at the last fix. millis() wrap safe |
+| `  turn_filter.h` | Kalman filter (velocity east/north, turn rate) so prediction follows a turn. `set turn_pred 0` = straight line. In ArduPlane SITL it halves the error after a dropout in turns; in straight flight it is slightly worse. Not flown yet |
 | `  cablewrap.h` | Az to pan angle inside +/-`PAN_LIMIT_DEG`: shortest legal move, unwind the long way when needed, wait at the limit while the target is within `PAN_UNWIND_MARGIN_DEG` past it. `north` offset and tilt clamp |
 | `  console.h` | Line parser for status/home/zero/north/trackerpos/goto/track/stop/set/save/help, no heap |
 | `test/` | Unity tests. Geo is checked against exact WGS84 values computed separately in Python (incl. 17-19 km, dateline, southern hemisphere) |

@@ -130,6 +130,94 @@ void test_save_refuses_bad_combination_and_set_during_homing() {
   TEST_ASSERT_TRUE(r.out.saw("ERR busy homing"));
 }
 
+void test_driver_flt_pin() {
+  MemStore flash;
+  Rig r(flash, false);
+  r.run_ms(200, 11.9);
+  r.cmd("zero");
+  r.app.set_driver_flt(true, false);  // not wired: ignored, and never called ok
+  r.run_ms(1500, 11.9);
+  TEST_ASSERT_TRUE(r.app.ctl().drivers_enabled());
+  TEST_ASSERT_TRUE(r.out.saw("flt=na"));
+  TEST_ASSERT_FALSE(r.out.saw("flt=ok"));
+
+  r.app.set_driver_flt(false, false);
+  r.cmd("set flt_wired 1");
+  r.run_ms(1500, 11.9);
+  TEST_ASSERT_TRUE(r.out.saw("flt=ok"));
+  r.app.set_driver_flt(false, true);  // short spike: nothing
+  r.run_ms(20, 11.9);
+  r.app.set_driver_flt(false, false);
+  r.run_ms(200, 11.9);
+  TEST_ASSERT_TRUE(r.app.ctl().drivers_enabled());
+
+  r.app.set_driver_flt(false, true);  // real fault
+  r.run_ms(1500, 11.9);
+  TEST_ASSERT_FALSE(r.app.ctl().drivers_enabled());
+  TEST_ASSERT_TRUE(r.out.saw("FAULT tilt driver FLT"));
+  TEST_ASSERT_TRUE(r.out.saw("flt=tilt"));
+  r.cmd("status");
+  TEST_ASSERT_TRUE(r.out.saw("STATUS drivers outputs=off pan=ok tilt=FAULT"));
+  r.cmd("zero");                      // still faulty: off again
+  r.run_ms(100, 11.9);
+  TEST_ASSERT_FALSE(r.app.ctl().drivers_enabled());
+  r.app.set_driver_flt(false, false);
+  r.run_ms(100, 11.9);
+  TEST_ASSERT_TRUE(r.out.saw("tilt driver FLT cleared"));
+  r.cmd("zero");
+  r.run_ms(200, 11.9);
+  TEST_ASSERT_TRUE(r.app.ctl().drivers_enabled());
+}
+
+void test_longest_st_line_is_whole() {
+  MemStore flash;
+  Rig r(flash, true);
+  r.cmd("set flt_wired 1");
+  r.app.set_crc_errors(4000000000u);
+  r.t = 4000000000u;
+  r.app.sim_vbat_v = 9.0;
+  r.run_ms(12000, 9.0);
+  TEST_ASSERT_TRUE(r.out.saw("CUTOFF unsaved SIM"));
+}
+
+void test_motor_direction_setting() {
+  MemStore flash;
+  {
+    Rig r(flash, false);
+    r.cmd("zero");
+    r.cmd("goto 90 45");
+    r.run_ms(4000, 11.9);
+    TEST_ASSERT_EQUAL_INT32(4000, r.pan.position());   // 5:1 gears, 16 microsteps
+    TEST_ASSERT_EQUAL_INT32(2000, r.tilt.position());
+    r.cmd("set tilt_rev 1");  // away from the mark: refused, nothing changes
+    TEST_ASSERT_TRUE(r.out.saw("ERR set: go back to the start position first"));
+    r.cmd("goto 0 0");
+    r.cmd("set tilt_rev 1");  // still moving
+    TEST_ASSERT_TRUE(r.out.saw("ERR set: stop first"));
+    r.run_ms(4000, 11.9);
+    TEST_ASSERT_FALSE(r.app.unsaved());
+    r.cmd("set tilt_rev 1");
+    TEST_ASSERT_TRUE(r.out.saw("OK tilt_rev=1"));
+    r.cmd("goto 90 45");
+    r.run_ms(4000, 11.9);
+    TEST_ASSERT_EQUAL_INT32(4000, r.pan.position());    // pan unchanged
+    TEST_ASSERT_EQUAL_INT32(-2000, r.tilt.position());  // tilt motor the other way
+    TEST_ASSERT_DOUBLE_WITHIN(0.03, 45.0, r.app.ctl().tilt_deg());
+    r.cmd("defaults");  // would flip it back while tilted
+    TEST_ASSERT_TRUE(r.out.saw("ERR defaults: go back"));
+    r.cmd("save");
+  }
+  Rig r(flash, false);  // power cycle: the direction is kept
+  r.cmd("set pan_rev 1");  // no start position yet: allowed
+  TEST_ASSERT_TRUE(r.out.saw("OK pan_rev=1"));
+  r.cmd("zero");
+  r.cmd("goto 10 10");
+  r.run_ms(3000, 11.9);
+  TEST_ASSERT_TRUE(r.pan.position() < -400);
+  TEST_ASSERT_TRUE(r.tilt.position() < -400);
+  TEST_ASSERT_DOUBLE_WITHIN(0.03, 10.0, r.app.ctl().pan_deg());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_settings_survive_reboot);
@@ -138,5 +226,8 @@ int main() {
   RUN_TEST(test_usb_only_board_still_works);
   RUN_TEST(test_sim_keys_only_in_sim_builds);
   RUN_TEST(test_save_refuses_bad_combination_and_set_during_homing);
+  RUN_TEST(test_driver_flt_pin);
+  RUN_TEST(test_longest_st_line_is_whole);
+  RUN_TEST(test_motor_direction_setting);
   return UNITY_END();
 }

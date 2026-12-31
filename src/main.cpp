@@ -121,6 +121,8 @@ void setup() {
   if (PIN_STATUS_LED >= 0) pinMode(PIN_STATUS_LED, OUTPUT);
   pinMode(PIN_HALL_PAN, INPUT_PULLUP);
   pinMode(PIN_HALL_TILT, INPUT_PULLUP);
+  pinMode(PIN_FLT_PAN, INPUT_PULLUP);   // FLT is open drain: low = fault, high = ok or not wired
+  pinMode(PIN_FLT_TILT, INPUT_PULLUP);
   analogSetPinAttenuation(PIN_VBAT_ADC, ADC_11db);  // full 0-3.1 V range
 
   Serial.setRxBufferSize(USB_RX_BUFFER_BYTES);
@@ -156,6 +158,7 @@ void loop() {
   g_pan_motor.service();
   g_tilt_motor.service();
   g_app.set_crc_errors(g_usb.crc_errors() + g_tap.crc_errors());
+  g_app.set_driver_flt(digitalRead(PIN_FLT_PAN) == LOW, digitalRead(PIN_FLT_TILT) == LOW);
   g_app.update(now_ms, hall_pan(), hall_tilt(), g_vbat_v);
   update_outputs(now_ms);
 }

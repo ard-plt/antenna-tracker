@@ -55,7 +55,7 @@ mavlink_message_t home(uint8_t sysid, double lat, double lon, double alt_amsl) {
   return m;
 }
 
-TrackerParams params() { return TrackerParams{15.0, 0, 3000, 1.5, 0}; }
+TrackerParams params() { return TrackerParams{15.0, 0, 3000, 1.5, 0, false}; }
 
 struct Collected {
   std::vector<uint32_t> msgids;
@@ -243,6 +243,34 @@ void test_lead_and_hold() {
   TEST_ASSERT_FALSE(o.pointing.valid);
 }
 
+// The same right-hand turn into a 2 s gap, with and without turn prediction.
+void test_turn_prediction_follows_turn_in_dropout() {
+  constexpr double kV = 22.0, kW = 0.3, kR = kV / kW, kMLat = 111034.0, kMLon = 85394.0;
+  double err[2];
+  for (int on = 0; on < 2; ++on) {
+    TrackerParams p = params();
+    p.turn_predict = on == 1;
+    TrackerState t(p);
+    t.on_message(plane_hb(true), 0);
+    t.on_message(home(kPlane, 40.0, 30.0, 100.0), 0);
+    double a = 0.0;
+    for (int i = 0; i <= 25; ++i) {
+      a = kW * i * 0.2 - 1.5;  // heading north at the last fix: the turn goes sideways
+      mavlink_message_t m = gpi(kPlane, 40.0 + (300.0 + kR * sin(a)) / kMLat,
+                                30.0 + kR * (1.0 - cos(a)) / kMLon, 200.0, 100.0, kV * cos(a),
+                                kV * sin(a), 0.0);
+      t.on_message(m, 1000 + i * 200);
+    }
+    a += kW * 2.0;
+    const double truth = atan2(kR * (1.0 - cos(a)), 300.0 + kR * sin(a)) * kDegPerRad;
+    const TrackOutput o = t.update(6000 + 2000);
+    TEST_ASSERT_TRUE(o.state == PredictState::kTrack);
+    err[on] = fabs(wrap_180(o.pointing.az_deg - truth));
+  }
+  TEST_ASSERT_TRUE(err[0] > 1.0);
+  TEST_ASSERT_TRUE(err[1] < err[0] / 2.0);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_split_mavlink_and_text);
@@ -256,5 +284,6 @@ int main() {
   RUN_TEST(test_parked_position_used_without_home);
   RUN_TEST(test_other_system_and_null_fix_ignored);
   RUN_TEST(test_lead_and_hold);
+  RUN_TEST(test_turn_prediction_follows_turn_in_dropout);
   return UNITY_END();
 }

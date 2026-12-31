@@ -17,6 +17,7 @@ Settings defaults() {
   s.tracker_h_m = 1.5;
   s.latency_ms = 250.0;
   s.deadreckon_ms = 3000.0;
+  s.turn_pred = 1.0;
   s.min_dist_m = 15.0;
   s.overhead_el = 75.0;
   s.pan_speed = 90.0;
