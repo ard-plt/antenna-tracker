@@ -140,7 +140,7 @@ void test_sim_hall_band() {
 
 void test_pan_homing_from_many_starts() {
   // Within +/-170 deg of zero: further out, the hall one turn away can be
-  // nearer than the right one (README: turn the head near the mark first).
+  // nearer than the right one (docs/DESIGN.md: turn the head near the mark first).
   const double starts[] = {-170.0, -60.0, -9.0, -7.0, -3.0, 2.0, 40.0, 120.0, 170.0};
   for (double s : starts) {
     Rig r(s, pan_hall(), kPan);

@@ -1,6 +1,6 @@
 // Serial console line parser. Pure C++, no Arduino, no heap.
 //
-// Commands (CLAUDE.md "Console"):
+// Commands (docs/USAGE.md):
 //   status | home | zero | track | stop | save | help
 //   config                         list settings, defaults: back to config.h values
 //   north <deg>                    azimuth that pan zero points at, [0, 360)

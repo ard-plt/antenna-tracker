@@ -7,7 +7,7 @@
 // ---- Serial ----
 constexpr uint32_t USB_BAUD        = 115200;
 constexpr uint32_t SIK_TAP_BAUD    = 57600;   // matches tools/mavlink-router.conf SiK endpoint
-constexpr uint32_t STATUS_PERIOD_MS = 1000;   // status line at 1 Hz max (CLAUDE.md)
+constexpr uint32_t STATUS_PERIOD_MS = 1000;   // status line at 1 Hz max
 constexpr uint32_t TELEM_PRINT_PERIOD_MS = 500;  // TRK az/el line, 2 Hz (roadmap: 1-5 Hz)
 constexpr size_t   USB_RX_BUFFER_BYTES   = 1024; // mavlink-router forwards every message
 
